@@ -1,0 +1,106 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/admin/presentation/screens/owner_application_detail_screen.dart';
+import '../../features/admin/presentation/screens/pending_owners_screen.dart';
+import '../../features/auth/domain/app_user.dart';
+import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/auth/providers/auth_providers.dart';
+import '../../features/owner/presentation/screens/ground_editor_route.dart';
+import '../../features/owner/presentation/screens/ground_editor_screen.dart';
+import '../../features/owner/presentation/screens/owner_dashboard_screen.dart';
+import '../../features/owner/presentation/screens/owner_pending_screen.dart';
+import '../../features/user/presentation/screens/user_home_screen.dart';
+import 'app_routes.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(currentUserStreamProvider);
+  final user = auth.value;
+  final isLoading = auth.isLoading;
+
+  return GoRouter(
+    initialLocation: AppRoutes.root,
+    routes: [
+      GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (_, _) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.registerOwner,
+        builder: (_, _) => const RegisterScreen(initialTab: 1),
+      ),
+      GoRoute(
+        path: AppRoutes.registerUser,
+        builder: (_, _) => const RegisterScreen(initialTab: 0),
+      ),
+      GoRoute(
+        path: AppRoutes.pending,
+        builder: (_, _) => const OwnerPendingScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.owner,
+        builder: (_, _) => const OwnerDashboardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.newGround,
+        builder: (_, _) => const GroundEditorScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.editGroundPath,
+        builder: (_, state) => GroundEditorRoute(
+          groundId: state.pathParameters[AppRoutes.idParameter]!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.admin,
+        builder: (_, _) => const PendingOwnersScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.applicationDetailPath,
+        builder: (_, state) => OwnerApplicationDetailScreen(
+          applicationId: state.pathParameters[AppRoutes.idParameter]!,
+        ),
+      ),
+      GoRoute(path: AppRoutes.user, builder: (_, _) => const UserHomeScreen()),
+    ],
+    redirect: (_, state) {
+      final location = state.matchedLocation;
+
+      if (isLoading) {
+        return location == AppRoutes.splash ? null : AppRoutes.splash;
+      }
+
+      if (user == null) {
+        return AppRoutes.authRoutes.contains(location) ? null : AppRoutes.login;
+      }
+
+      final home = _homeFor(user);
+      if (location == AppRoutes.root || location == AppRoutes.splash) {
+        return home;
+      }
+      if (AppRoutes.authRoutes.contains(location)) return home;
+
+      if (user.isAdmin) {
+        return location.startsWith(AppRoutes.admin) ? null : home;
+      }
+      if (user.role == AppRole.owner) {
+        if (user.approvalStatus != ApprovalStatus.approved) {
+          return location == AppRoutes.pending ? null : AppRoutes.pending;
+        }
+        return location.startsWith(AppRoutes.owner) ? null : home;
+      }
+      return location == AppRoutes.user ? null : home;
+    },
+  );
+});
+
+String _homeFor(AppUser user) {
+  if (user.isAdmin) return AppRoutes.admin;
+  if (user.role == AppRole.owner) {
+    return user.isApprovedOwner ? AppRoutes.owner : AppRoutes.pending;
+  }
+  return AppRoutes.user;
+}

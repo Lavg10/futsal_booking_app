@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/async_state_view.dart';
@@ -110,7 +111,7 @@ class PendingOwnersScreen extends ConsumerWidget {
                           subtitle: Text(application.ownerName),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.go(
-                            '/admin/applications/${application.uid}',
+                            AppRoutes.applicationDetail(application.uid),
                           ),
                         ),
                       ),

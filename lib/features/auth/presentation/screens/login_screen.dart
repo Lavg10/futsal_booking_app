@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_brand_banner.dart';
@@ -33,15 +34,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await ref.read(authRepositoryProvider).signIn(
+      await ref
+          .read(authRepositoryProvider)
+          .signIn(
             email: _emailController.text,
             password: _passwordController.text,
           );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Login failed: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Login failed: $error')));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -104,7 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           label: 'Create an account',
                           icon: Icons.person_add_outlined,
                           variant: AppButtonVariant.outlined,
-                          onPressed: () => context.go('/register'),
+                          onPressed: () => context.go(AppRoutes.register),
                         ),
                       ],
                     ),

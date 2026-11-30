@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
@@ -30,7 +31,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go('/owner/grounds/new'),
+        onPressed: () => context.go(AppRoutes.newGround),
         icon: const Icon(Icons.add),
         label: const Text('Add ground'),
       ),
@@ -46,7 +47,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
                 label: 'Add ground',
                 icon: Icons.add,
                 expanded: false,
-                onPressed: () => context.go('/owner/grounds/new'),
+                onPressed: () => context.go(AppRoutes.newGround),
               ),
             );
           }
@@ -141,9 +142,7 @@ class _GroundCard extends ConsumerWidget {
         ),
       );
       if (confirmed != true) return;
-      await ref
-          .read(groundDeleteControllerProvider.notifier)
-          .delete(ground.id);
+      await ref.read(groundDeleteControllerProvider.notifier).delete(ground.id);
       if (!context.mounted) return;
       final result = ref.read(groundDeleteControllerProvider);
       if (result.hasError) {
@@ -215,8 +214,7 @@ class _GroundCard extends ConsumerWidget {
                   children: [
                     _InfoChip(
                       icon: Icons.currency_exchange,
-                      label:
-                          'Base ${ground.basePrice.toStringAsFixed(0)}',
+                      label: 'Base ${ground.basePrice.toStringAsFixed(0)}',
                     ),
                     _InfoChip(
                       icon: Icons.schedule,
@@ -231,7 +229,7 @@ class _GroundCard extends ConsumerWidget {
                   children: [
                     OutlinedButton.icon(
                       onPressed: () =>
-                          context.go('/owner/grounds/${ground.id}/edit'),
+                          context.go(AppRoutes.editGround(ground.id)),
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       label: const Text('Edit'),
                     ),

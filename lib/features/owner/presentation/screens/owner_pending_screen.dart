@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_button.dart';
@@ -69,7 +70,9 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
 
   Future<void> _resubmit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_idProof == null || _businessRegistration == null || _venueProof == null) {
+    if (_idProof == null ||
+        _businessRegistration == null ||
+        _venueProof == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Re-upload all three documents')),
       );
@@ -78,7 +81,9 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
 
-    await ref.read(ownerResubmitControllerProvider.notifier).submit(
+    await ref
+        .read(ownerResubmitControllerProvider.notifier)
+        .submit(
           OwnerRegistrationData(
             ownerName: _ownerNameController.text,
             email: user.email,
@@ -132,7 +137,8 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
             );
           }
           _prefill(application);
-          final needsDocuments = !application.isApproved &&
+          final needsDocuments =
+              !application.isApproved &&
               (application.documents.idProofUrl.isEmpty ||
                   application.documents.businessRegistrationUrl.isEmpty ||
                   application.documents.venueProofUrl.isEmpty);
@@ -141,35 +147,35 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
           final statusColor = application.isApproved
               ? AppColors.success
               : application.isRejected
-                  ? AppColors.danger
-                  : AppColors.warning;
+              ? AppColors.danger
+              : AppColors.warning;
           final statusTint = application.isApproved
               ? AppColors.successTint
               : application.isRejected
-                  ? AppColors.dangerTint
-                  : AppColors.warningTint;
+              ? AppColors.dangerTint
+              : AppColors.warningTint;
           final statusIcon = application.isApproved
               ? Icons.check_circle_outline
               : application.isRejected
-                  ? Icons.cancel_outlined
-                  : Icons.hourglass_top_rounded;
+              ? Icons.cancel_outlined
+              : Icons.hourglass_top_rounded;
           final statusLabel = application.isApproved
               ? 'Approved'
               : application.isRejected
-                  ? 'Rejected'
-                  : 'Pending review';
+              ? 'Rejected'
+              : 'Pending review';
           final title = application.isApproved
               ? 'Your account is approved'
               : application.isRejected
-                  ? 'Application rejected'
-                  : 'Waiting for admin approval';
+              ? 'Application rejected'
+              : 'Waiting for admin approval';
           final message = application.isApproved
               ? 'You can now add your futsal grounds.'
               : needsDocuments
-                  ? 'Account created. Upload your documents to continue.'
-                  : application.isRejected
-                      ? 'Reason: ${application.rejectionReason ?? 'Not provided'}'
-                      : 'Admin is reviewing your details and documents.';
+              ? 'Account created. Upload your documents to continue.'
+              : application.isRejected
+              ? 'Reason: ${application.rejectionReason ?? 'Not provided'}'
+              : 'Admin is reviewing your details and documents.';
 
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
@@ -191,7 +197,11 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
                           color: statusColor,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(statusIcon, size: 38, color: AppColors.surfaceBright),
+                        child: Icon(
+                          statusIcon,
+                          size: 38,
+                          color: AppColors.surfaceBright,
+                        ),
                       ),
                       const SizedBox(height: 18),
                       Container(
@@ -232,7 +242,7 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
                   AppButton(
                     label: 'Go to owner dashboard',
                     icon: Icons.dashboard_outlined,
-                    onPressed: () => context.go('/owner'),
+                    onPressed: () => context.go(AppRoutes.owner),
                   ),
                 ],
                 if (canResubmit) ...[
@@ -241,8 +251,8 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
                     label: _showResubmitForm
                         ? 'Cancel'
                         : needsDocuments
-                            ? 'Upload documents'
-                            : 'Update and resubmit',
+                        ? 'Upload documents'
+                        : 'Update and resubmit',
                     icon: _showResubmitForm ? Icons.close : Icons.edit_outlined,
                     variant: _showResubmitForm
                         ? AppButtonVariant.outlined
@@ -292,7 +302,8 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
                           label: 'Address',
                           prefixIcon: Icons.home_outlined,
                           maxLines: 2,
-                          validator: (value) => Validators.required(value, 'Address'),
+                          validator: (value) =>
+                              Validators.required(value, 'Address'),
                         ),
                         const SizedBox(height: 4),
                         LocationFields(

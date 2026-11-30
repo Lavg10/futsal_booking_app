@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_button.dart';
@@ -23,7 +24,8 @@ class OwnerRegistrationScreen extends ConsumerStatefulWidget {
       _OwnerRegistrationScreenState();
 }
 
-class _OwnerRegistrationScreenState extends ConsumerState<OwnerRegistrationScreen> {
+class _OwnerRegistrationScreenState
+    extends ConsumerState<OwnerRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _ownerNameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -61,14 +63,20 @@ class _OwnerRegistrationScreenState extends ConsumerState<OwnerRegistrationScree
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_idProof == null || _businessRegistration == null || _venueProof == null) {
+    if (_idProof == null ||
+        _businessRegistration == null ||
+        _venueProof == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Upload ID, business registration and venue proof')),
+        const SnackBar(
+          content: Text('Upload ID, business registration and venue proof'),
+        ),
       );
       return;
     }
 
-    await ref.read(ownerRegistrationControllerProvider.notifier).submit(
+    await ref
+        .read(ownerRegistrationControllerProvider.notifier)
+        .submit(
           OwnerRegistrationData(
             ownerName: _ownerNameController.text,
             email: _emailController.text,
@@ -93,13 +101,12 @@ class _OwnerRegistrationScreenState extends ConsumerState<OwnerRegistrationScree
       );
       return;
     }
-    context.go('/pending');
+    context.go(AppRoutes.pending);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLoading =
-        ref.watch(ownerRegistrationControllerProvider).isLoading;
+    final isLoading = ref.watch(ownerRegistrationControllerProvider).isLoading;
 
     final form = Form(
       key: _formKey,
@@ -148,7 +155,8 @@ class _OwnerRegistrationScreenState extends ConsumerState<OwnerRegistrationScree
                 label: 'Phone number',
                 prefixIcon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
-                validator: (value) => Validators.required(value, 'Phone number'),
+                validator: (value) =>
+                    Validators.required(value, 'Phone number'),
               ),
               AppTextField(
                 controller: _passwordController,
@@ -180,7 +188,8 @@ class _OwnerRegistrationScreenState extends ConsumerState<OwnerRegistrationScree
                 controller: _businessNameController,
                 label: 'Business name',
                 prefixIcon: Icons.sports_soccer,
-                validator: (value) => Validators.required(value, 'Business name'),
+                validator: (value) =>
+                    Validators.required(value, 'Business name'),
               ),
               AppTextField(
                 controller: _registrationNumberController,
@@ -212,14 +221,15 @@ class _OwnerRegistrationScreenState extends ConsumerState<OwnerRegistrationScree
               ImagePickerField(
                 label: 'Identity proof',
                 maxImages: 1,
-                onChanged: (files) => _idProof = files.isEmpty ? null : files.first,
+                onChanged: (files) =>
+                    _idProof = files.isEmpty ? null : files.first,
               ),
               const SizedBox(height: 12),
               ImagePickerField(
                 label: 'Business registration document',
                 maxImages: 1,
-                onChanged: (files) => _businessRegistration =
-                    files.isEmpty ? null : files.first,
+                onChanged: (files) =>
+                    _businessRegistration = files.isEmpty ? null : files.first,
               ),
               const SizedBox(height: 12),
               ImagePickerField(
@@ -242,7 +252,7 @@ class _OwnerRegistrationScreenState extends ConsumerState<OwnerRegistrationScree
             AppButton(
               label: 'Back to sign in',
               variant: AppButtonVariant.outlined,
-              onPressed: () => context.go('/login'),
+              onPressed: () => context.go(AppRoutes.login),
             ),
           ],
         ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../owner/presentation/screens/owner_registration_screen.dart';
 import 'user_register_screen.dart';
@@ -98,23 +99,23 @@ class RegisterScreen extends StatelessWidget {
                             Tab(text: 'Player'),
                             Tab(text: 'Owner'),
                           ],
-                        labelColor: AppColors.primaryDark,
-                        unselectedLabelColor: AppColors.textSecondary,
-                        labelStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          labelColor: AppColors.primaryDark,
+                          unselectedLabelColor: AppColors.textSecondary,
+                          labelStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          unselectedLabelStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          indicator: const BoxDecoration(
+                            color: AppColors.primaryLight,
+                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                          ),
+                          indicatorPadding: const EdgeInsets.all(6),
+                          dividerColor: const Color(0x00000000),
                         ),
-                        unselectedLabelStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        indicator: const BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
-                        ),
-                        indicatorPadding: const EdgeInsets.all(6),
-                        dividerColor: const Color(0x00000000),
-                      ),
                       ),
                     ),
                   ),
@@ -143,7 +144,7 @@ class RegisterScreen extends StatelessWidget {
                   border: Border(top: BorderSide(color: AppColors.line)),
                 ),
                 child: TextButton(
-                  onPressed: () => context.go('/login'),
+                  onPressed: () => context.go(AppRoutes.login),
                   child: const Text('Already have an account? Sign in'),
                 ),
               ),

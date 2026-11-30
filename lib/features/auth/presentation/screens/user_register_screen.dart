@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_button.dart';
@@ -42,7 +43,9 @@ class _UserRegisterScreenState extends ConsumerState<UserRegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await ref.read(authRepositoryProvider).registerUser(
+      await ref
+          .read(authRepositoryProvider)
+          .registerUser(
             name: _nameController.text,
             email: _emailController.text,
             password: _passwordController.text,
@@ -51,9 +54,9 @@ class _UserRegisterScreenState extends ConsumerState<UserRegisterScreen> {
           );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Registration failed: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Registration failed: $error')));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -136,7 +139,7 @@ class _UserRegisterScreenState extends ConsumerState<UserRegisterScreen> {
             AppButton(
               label: 'Back to sign in',
               variant: AppButtonVariant.outlined,
-              onPressed: () => context.go('/login'),
+              onPressed: () => context.go(AppRoutes.login),
             ),
           ],
         ],

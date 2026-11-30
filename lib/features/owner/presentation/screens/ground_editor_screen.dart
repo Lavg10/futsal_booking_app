@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_section.dart';
@@ -49,10 +50,12 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
     final ground = widget.ground;
     _nameController = TextEditingController(text: ground?.name ?? '');
     _addressController = TextEditingController(text: ground?.address ?? '');
-    _descriptionController =
-        TextEditingController(text: ground?.description ?? '');
-    _amenitiesController =
-        TextEditingController(text: ground?.amenities.join(', ') ?? '');
+    _descriptionController = TextEditingController(
+      text: ground?.description ?? '',
+    );
+    _amenitiesController = TextEditingController(
+      text: ground?.amenities.join(', ') ?? '',
+    );
     _basePriceController = TextEditingController(
       text: ground?.basePrice.toStringAsFixed(0) ?? '',
     );
@@ -141,7 +144,9 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
       updatedAt: widget.ground?.updatedAt,
     );
 
-    await ref.read(groundSaveControllerProvider.notifier).save(
+    await ref
+        .read(groundSaveControllerProvider.notifier)
+        .save(
           ground: ground,
           isNew: widget.ground == null,
           newImages: _newImages,
@@ -150,12 +155,12 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
     if (!mounted) return;
     final result = ref.read(groundSaveControllerProvider);
     if (result.hasError) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Save failed: ${result.error}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Save failed: ${result.error}')));
       return;
     }
-    context.go('/owner');
+    context.go(AppRoutes.owner);
   }
 
   @override
@@ -182,14 +187,16 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
                       controller: _nameController,
                       label: 'Ground name',
                       prefixIcon: Icons.sports_soccer,
-                      validator: (value) => Validators.required(value, 'Ground name'),
+                      validator: (value) =>
+                          Validators.required(value, 'Ground name'),
                     ),
                     AppTextField(
                       controller: _addressController,
                       label: 'Address',
                       prefixIcon: Icons.location_city_outlined,
                       maxLines: 2,
-                      validator: (value) => Validators.required(value, 'Address'),
+                      validator: (value) =>
+                          Validators.required(value, 'Address'),
                     ),
                     AppTextField(
                       controller: _descriptionController,
@@ -255,7 +262,9 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
                         DropdownMenuItem(value: 90, child: Text('90 minutes')),
                       ],
                       onChanged: (value) {
-                        if (value != null) setState(() => _durationMinutes = value);
+                        if (value != null) {
+                          setState(() => _durationMinutes = value);
+                        }
                       },
                     ),
                     const SizedBox(height: 14),
@@ -266,7 +275,8 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      validator: (value) => Validators.positiveNumber(value, 'Price'),
+                      validator: (value) =>
+                          Validators.positiveNumber(value, 'Price'),
                     ),
                   ],
                 ),

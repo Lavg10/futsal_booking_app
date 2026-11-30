@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
@@ -18,8 +19,9 @@ class OwnerApplicationDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final applicationAsync =
-        ref.watch(ownerApplicationDetailProvider(applicationId));
+    final applicationAsync = ref.watch(
+      ownerApplicationDetailProvider(applicationId),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Application details')),
@@ -54,10 +56,7 @@ class _ApplicationBody extends ConsumerWidget {
       if (rejectionReason == null) {
         await controller.approve(application);
       } else {
-        await controller.reject(
-          uid: application.uid,
-          reason: rejectionReason,
-        );
+        await controller.reject(uid: application.uid, reason: rejectionReason);
       }
       if (!context.mounted) return;
       final result = ref.read(adminReviewControllerProvider);
@@ -68,7 +67,7 @@ class _ApplicationBody extends ConsumerWidget {
         return;
       }
       ref.invalidate(pendingOwnerApplicationsProvider);
-      context.go('/admin');
+      context.go(AppRoutes.admin);
     }
 
     Future<void> askRejectionReason() async {
