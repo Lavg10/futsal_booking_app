@@ -6,6 +6,7 @@ class PriceBreakdown {
     required this.morning,
     required this.night,
     required this.saturday,
+    this.peak = 0,
     required this.total,
   });
 
@@ -13,6 +14,7 @@ class PriceBreakdown {
   final double morning;
   final double night;
   final double saturday;
+  final double peak;
   final double total;
 }
 
@@ -30,16 +32,26 @@ abstract final class PricingCalculator {
     final night = rules.night.enabled && _inWindow(minutes, rules.night)
         ? _amountFor(basePrice, rules.night)
         : 0.0;
-    final saturday = rules.saturday.enabled && start.weekday == DateTime.saturday
+    final saturday =
+        rules.saturday.enabled && start.weekday == DateTime.saturday
         ? _amountFor(basePrice, rules.saturday)
         : 0.0;
+    final peak = rules.peakRules.fold<double>(
+      0,
+      (sum, rule) =>
+          sum +
+          (rule.enabled && _inWindow(minutes, rule)
+              ? _amountFor(basePrice, rule)
+              : 0),
+    );
 
     return PriceBreakdown(
       base: basePrice,
       morning: morning,
       night: night,
       saturday: saturday,
-      total: basePrice + morning + night + saturday,
+      peak: peak,
+      total: basePrice + morning + night + saturday + peak,
     );
   }
 

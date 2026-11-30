@@ -66,41 +66,45 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: AppRoutes.user, builder: (_, _) => const UserHomeScreen()),
     ],
-    redirect: (_, state) {
-      final location = state.matchedLocation;
-
-      if (isLoading) {
-        return location == AppRoutes.splash ? null : AppRoutes.splash;
-      }
-
-      if (user == null) {
-        return AppRoutes.authRoutes.contains(location) ? null : AppRoutes.login;
-      }
-
-      final home = _homeFor(user);
-      if (location == AppRoutes.root || location == AppRoutes.splash) {
-        return home;
-      }
-      if (AppRoutes.authRoutes.contains(location)) return home;
-
-      if (user.isAdmin) {
-        return location.startsWith(AppRoutes.admin) ? null : home;
-      }
-      if (user.role == AppRole.owner) {
-        if (user.approvalStatus != ApprovalStatus.approved) {
-          return location == AppRoutes.pending ? null : AppRoutes.pending;
-        }
-        return location.startsWith(AppRoutes.owner) ? null : home;
-      }
-      return location == AppRoutes.user ? null : home;
-    },
+    redirect: (_, state) => resolveRedirect(
+      location: state.matchedLocation,
+      user: user,
+      isLoading: isLoading,
+    ),
   );
 });
 
-String _homeFor(AppUser user) {
-  if (user.isAdmin) return AppRoutes.admin;
-  if (user.role == AppRole.owner) {
-    return user.isApprovedOwner ? AppRoutes.owner : AppRoutes.pending;
+String? resolveRedirect({
+  required String location,
+  required AppUser? user,
+  required bool isLoading,
+}) {
+  if (isLoading) {
+    return location == AppRoutes.splash ? null : AppRoutes.splash;
   }
+
+  if (user == null) {
+    return AppRoutes.authRoutes.contains(location) ? null : AppRoutes.login;
+  }
+
+  final home = homeFor(user);
+  if (location == AppRoutes.root || location == AppRoutes.splash) {
+    return home;
+  }
+  if (AppRoutes.authRoutes.contains(location)) return home;
+
+  if (user.isAdmin) {
+    return location.startsWith(AppRoutes.admin) ? null : home;
+  }
+  if (user.role == AppRole.owner) {
+    if (location == AppRoutes.pending) return null;
+    return location.startsWith(AppRoutes.owner) ? null : home;
+  }
+  return location == AppRoutes.user ? null : home;
+}
+
+String homeFor(AppUser user) {
+  if (user.isAdmin) return AppRoutes.admin;
+  if (user.role == AppRole.owner) return AppRoutes.owner;
   return AppRoutes.user;
 }

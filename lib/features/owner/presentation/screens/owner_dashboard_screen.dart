@@ -12,16 +12,26 @@ import '../../data/ground_repository.dart';
 import '../../domain/ground.dart';
 import '../../providers/owner_providers.dart';
 
-class OwnerDashboardScreen extends ConsumerWidget {
+class OwnerDashboardScreen extends ConsumerStatefulWidget {
   const OwnerDashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OwnerDashboardScreen> createState() =>
+      _OwnerDashboardScreenState();
+}
+
+class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
+  static const _titles = ['Home', 'Grounds', 'View bookings'];
+
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final grounds = ref.watch(myGroundsProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My grounds'),
+        title: Text(_titles[_selectedIndex]),
         actions: [
           IconButton(
             onPressed: () => ref.read(authRepositoryProvider).signOut(),
@@ -30,86 +40,286 @@ class OwnerDashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go(AppRoutes.newGround),
-        icon: const Icon(Icons.add),
-        label: const Text('Add ground'),
+      floatingActionButton: _selectedIndex == 1
+          ? FloatingActionButton.extended(
+              onPressed: () => context.go(AppRoutes.newGround),
+              icon: const Icon(Icons.add),
+              label: const Text('Add ground'),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) =>
+            setState(() => _selectedIndex = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.sports_soccer_outlined),
+            selectedIcon: Icon(Icons.sports_soccer),
+            label: 'Grounds',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_note_outlined),
+            selectedIcon: Icon(Icons.event_note),
+            label: 'Bookings',
+          ),
+        ],
       ),
-      body: AsyncStateView<List<Ground>>(
-        value: grounds,
-        builder: (items) {
-          if (items.isEmpty) {
-            return AppEmptyState(
-              icon: Icons.sports_soccer_outlined,
-              title: 'No grounds yet',
-              message: 'Add your first futsal ground to start taking bookings.',
-              action: AppButton(
-                label: 'Add ground',
-                icon: Icons.add,
-                expanded: false,
-                onPressed: () => context.go(AppRoutes.newGround),
-              ),
-            );
-          }
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          _OwnerHomeTab(
+            grounds: grounds,
+            onOpenGrounds: () => setState(() => _selectedIndex = 1),
+            onOpenBookings: () => setState(() => _selectedIndex = 2),
+            onAddGround: () => context.go(AppRoutes.newGround),
+          ),
+          _GroundsTab(grounds: grounds),
+          const _BookingsTab(),
+        ],
+      ),
+    );
+  }
+}
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+class _OwnerHomeTab extends ConsumerWidget {
+  const _OwnerHomeTab({
+    required this.grounds,
+    required this.onOpenGrounds,
+    required this.onOpenBookings,
+    required this.onAddGround,
+  });
+
+  final AsyncValue<List<Ground>> grounds;
+  final VoidCallback onOpenGrounds;
+  final VoidCallback onOpenBookings;
+  final VoidCallback onAddGround;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final firstName = ref
+        .watch(currentUserProvider)
+        ?.displayName
+        .trim()
+        .split(' ')
+        .first;
+    final items = grounds.value ?? const <Ground>[];
+    final activeCount = items.where((ground) => ground.isActive).length;
+
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        children: [
+          Text(
+            'Welcome back, ${firstName ?? 'Owner'}!',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Manage your grounds, peak prices and bookings.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 20),
+          Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Your venues',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            '${items.length} ${items.length == 1 ? 'ground' : 'grounds'} listed',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${items.length}',
-                        style: const TextStyle(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
+              Expanded(
+                child: _SummaryCard(
+                  icon: Icons.sports_soccer_outlined,
+                  value: '${items.length}',
+                  label: 'Grounds',
                 ),
               ),
+              const SizedBox(width: 12),
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-                  itemCount: items.length,
-                  itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _GroundCard(ground: items[index]),
-                  ),
+                child: _SummaryCard(
+                  icon: Icons.check_circle_outline,
+                  value: '$activeCount',
+                  label: 'Active',
                 ),
               ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 20),
+          Text('Quick actions', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.sports_soccer_outlined),
+                  title: const Text('My grounds'),
+                  subtitle: Text('${items.length} listed'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: onOpenGrounds,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.event_note_outlined),
+                  title: const Text('View bookings'),
+                  subtitle: const Text('See reservations for your grounds'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: onOpenBookings,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.add_business_outlined),
+                  title: const Text('Add a ground'),
+                  subtitle: const Text('List a new venue'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: onAddGround,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.primary),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: AppColors.primaryDark,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroundsTab extends StatelessWidget {
+  const _GroundsTab({required this.grounds});
+
+  final AsyncValue<List<Ground>> grounds;
+
+  @override
+  Widget build(BuildContext context) {
+    return AsyncStateView<List<Ground>>(
+      value: grounds,
+      builder: (items) {
+        if (items.isEmpty) {
+          return AppEmptyState(
+            icon: Icons.sports_soccer_outlined,
+            title: 'No grounds yet',
+            message: 'Add your first futsal ground to start taking bookings.',
+            action: AppButton(
+              label: 'Add ground',
+              icon: Icons.add,
+              expanded: false,
+              onPressed: () => context.go(AppRoutes.newGround),
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your venues',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(
+                          '${items.length} ${items.length == 1 ? 'ground' : 'grounds'} listed',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${items.length}',
+                      style: const TextStyle(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+                itemCount: items.length,
+                itemBuilder: (context, index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _GroundCard(ground: items[index]),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _BookingsTab extends StatelessWidget {
+  const _BookingsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppEmptyState(
+      icon: Icons.event_note_outlined,
+      title: 'No bookings yet',
+      message:
+          'Reservations for your grounds will appear here once players start booking.',
     );
   }
 }

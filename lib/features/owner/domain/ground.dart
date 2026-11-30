@@ -35,12 +35,12 @@ class SurchargeRule {
   );
 
   Map<String, dynamic> toMap() => {
-        'enabled': enabled,
-        'start': start,
-        'end': end,
-        'type': type.value,
-        'amount': amount,
-      };
+    'enabled': enabled,
+    'start': start,
+    'end': end,
+    'type': type.value,
+    'amount': amount,
+  };
 
   factory SurchargeRule.fromMap(Map<String, dynamic>? map) {
     if (map == null) return empty;
@@ -59,11 +59,37 @@ class PricingRules {
     required this.morning,
     required this.night,
     required this.saturday,
+    this.peakRules = defaultPeakRules,
   });
 
   final SurchargeRule morning;
   final SurchargeRule night;
   final SurchargeRule saturday;
+  final List<SurchargeRule> peakRules;
+
+  static const defaultPeakRules = [
+    SurchargeRule(
+      enabled: true,
+      start: '05:00',
+      end: '06:00',
+      type: SurchargeType.percent,
+      amount: 10,
+    ),
+    SurchargeRule(
+      enabled: true,
+      start: '18:00',
+      end: '19:00',
+      type: SurchargeType.percent,
+      amount: 20,
+    ),
+    SurchargeRule(
+      enabled: true,
+      start: '19:00',
+      end: '20:00',
+      type: SurchargeType.percent,
+      amount: 20,
+    ),
+  ];
 
   static const defaults = PricingRules(
     morning: SurchargeRule(
@@ -90,27 +116,32 @@ class PricingRules {
   );
 
   Map<String, dynamic> toMap() => {
-        'morning': morning.toMap(),
-        'night': night.toMap(),
-        'saturday': saturday.toMap(),
-      };
+    'morning': morning.toMap(),
+    'night': night.toMap(),
+    'saturday': saturday.toMap(),
+    'peakRules': peakRules.map((rule) => rule.toMap()).toList(),
+  };
 
   factory PricingRules.fromMap(Map<String, dynamic>? map) {
     if (map == null) return defaults;
+    final storedPeaks = map['peakRules'] as List<dynamic>?;
     return PricingRules(
       morning: SurchargeRule.fromMap(map['morning'] as Map<String, dynamic>?),
       night: SurchargeRule.fromMap(map['night'] as Map<String, dynamic>?),
       saturday: SurchargeRule.fromMap(map['saturday'] as Map<String, dynamic>?),
+      peakRules: storedPeaks == null
+          ? defaultPeakRules
+          : storedPeaks
+                .map(
+                  (item) => SurchargeRule.fromMap(item as Map<String, dynamic>),
+                )
+                .toList(),
     );
   }
 }
 
 class TimeSlot {
-  const TimeSlot({
-    required this.id,
-    required this.start,
-    required this.end,
-  });
+  const TimeSlot({required this.id, required this.start, required this.end});
 
   final String id;
   final String start;
@@ -213,7 +244,9 @@ class Ground {
       longitude: (data['longitude'] as num?)?.toDouble() ?? 0,
       geohash: data['geohash'] as String? ?? '',
       basePrice: (data['basePrice'] as num?)?.toDouble() ?? 0,
-      pricingRules: PricingRules.fromMap(data['pricingRules'] as Map<String, dynamic>?),
+      pricingRules: PricingRules.fromMap(
+        data['pricingRules'] as Map<String, dynamic>?,
+      ),
       slots: (data['slots'] as List<dynamic>? ?? [])
           .map((item) => TimeSlot.fromMap(item as Map<String, dynamic>))
           .toList(),
@@ -225,19 +258,19 @@ class Ground {
   }
 
   Map<String, dynamic> toMap() => {
-        'ownerId': ownerId,
-        'name': name,
-        'address': address,
-        'description': description,
-        'amenities': amenities,
-        'latitude': latitude,
-        'longitude': longitude,
-        'geohash': geohash,
-        'basePrice': basePrice,
-        'pricingRules': pricingRules.toMap(),
-        'slots': slots.map((slot) => slot.toMap()).toList(),
-        'imageUrls': imageUrls,
-        'isActive': isActive,
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
+    'ownerId': ownerId,
+    'name': name,
+    'address': address,
+    'description': description,
+    'amenities': amenities,
+    'latitude': latitude,
+    'longitude': longitude,
+    'geohash': geohash,
+    'basePrice': basePrice,
+    'pricingRules': pricingRules.toMap(),
+    'slots': slots.map((slot) => slot.toMap()).toList(),
+    'imageUrls': imageUrls,
+    'isActive': isActive,
+    'updatedAt': FieldValue.serverTimestamp(),
+  };
 }

@@ -27,6 +27,12 @@ class GroundEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
+  static const _peakTitles = [
+    'Morning peak (5-6 AM)',
+    'Evening peak (6-7 PM)',
+    'Evening peak (7-8 PM)',
+  ];
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _addressController;
@@ -39,6 +45,7 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
   late SurchargeRule _morning;
   late SurchargeRule _night;
   late SurchargeRule _saturday;
+  late List<SurchargeRule> _peakRules;
   late TimeOfDay _open;
   late TimeOfDay _close;
   late int _durationMinutes;
@@ -68,8 +75,20 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
     _morning = ground?.pricingRules.morning ?? PricingRules.defaults.morning;
     _night = ground?.pricingRules.night ?? PricingRules.defaults.night;
     _saturday = ground?.pricingRules.saturday ?? PricingRules.defaults.saturday;
-    _open = const TimeOfDay(hour: 8, minute: 0);
-    _close = const TimeOfDay(hour: 22, minute: 0);
+    final storedPeaks = ground?.pricingRules.peakRules ?? const [];
+    _peakRules = List<SurchargeRule>.generate(
+      PricingRules.defaultPeakRules.length,
+      (index) => index < storedPeaks.length
+          ? storedPeaks[index]
+          : PricingRules.defaultPeakRules[index],
+    );
+    final slots = ground?.slots ?? const <TimeSlot>[];
+    _open = slots.isEmpty
+        ? const TimeOfDay(hour: 5, minute: 0)
+        : _parseTime(slots.first.start);
+    _close = slots.isEmpty
+        ? const TimeOfDay(hour: 22, minute: 0)
+        : _parseTime(slots.last.end);
     _durationMinutes = 60;
   }
 
@@ -136,6 +155,7 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
         morning: _morning,
         night: _night,
         saturday: _saturday,
+        peakRules: _peakRules,
       ),
       slots: slots,
       imageUrls: widget.ground?.imageUrls ?? const [],
@@ -310,6 +330,24 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
                 ),
                 const SizedBox(height: 16),
                 AppSection(
+                  title: 'Peak hour prices',
+                  icon: Icons.local_fire_department_outlined,
+                  subtitle: 'Higher rates for 5-6 AM, 6-7 PM and 7-8 PM',
+                  children: [
+                    for (var i = 0; i < _peakRules.length; i++) ...[
+                      PricingRuleEditor(
+                        title: _peakTitles[i],
+                        initial: _peakRules[i],
+                        showTimeWindow: false,
+                        onChanged: (rule) => _peakRules[i] = rule,
+                      ),
+                      if (i != _peakRules.length - 1)
+                        const SizedBox(height: 10),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 16),
+                AppSection(
                   title: 'Photos',
                   icon: Icons.photo_library_outlined,
                   subtitle: 'Add up to 5 photos of your ground',
@@ -341,5 +379,13 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
   static String _format(TimeOfDay time) {
     return '${time.hour.toString().padLeft(2, '0')}:'
         '${time.minute.toString().padLeft(2, '0')}';
+  }
+
+  static TimeOfDay _parseTime(String time) {
+    final parts = time.split(':');
+    return TimeOfDay(
+      hour: int.tryParse(parts.first) ?? 0,
+      minute: parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
+    );
   }
 }
