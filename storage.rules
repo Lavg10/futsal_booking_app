@@ -20,7 +20,7 @@ service firebase.storage {
 
     function isApprovedGroundOwner(groundId) {
       return signedIn()
-        && firestore.get(/databases/(default)/documents/owners/$(request.auth.uid)).data.isActive == true
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.approvalStatus == 'approved'
         && firestore.get(/databases/(default)/documents/grounds/$(groundId)).data.ownerId == request.auth.uid;
     }
 

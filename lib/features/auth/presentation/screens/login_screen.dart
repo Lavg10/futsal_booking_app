@@ -8,6 +8,8 @@ import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_brand_banner.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_text_field.dart';
+import '../../data/auth_repository.dart';
+import '../../domain/app_user.dart';
 import '../../providers/auth_providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -34,20 +36,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await ref
+      final appUser = await ref
           .read(authRepositoryProvider)
           .signIn(
             email: _emailController.text,
             password: _passwordController.text,
           );
+      if (!mounted) return;
+      context.go(_homeFor(appUser));
     } catch (error) {
       if (!mounted) return;
+      final message = error is OwnerNotApprovedException
+          ? error.message
+          : 'Login failed: $error';
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Login failed: $error')));
+      ).showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _homeFor(AppUser user) {
+    if (user.isAdmin) return AppRoutes.admin;
+    if (user.role == AppRole.owner) {
+      return user.isApprovedOwner ? AppRoutes.owner : AppRoutes.pending;
+    }
+    return AppRoutes.user;
   }
 
   @override

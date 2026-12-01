@@ -21,6 +21,12 @@ class GroundRepository {
     });
   }
 
+  Stream<List<Ground>> watchActiveGrounds() {
+    return _grounds.where('isActive', isEqualTo: true).snapshots().map((snapshot) {
+      return snapshot.docs.map(Ground.fromFirestore).toList();
+    });
+  }
+
   Future<Ground?> getGround(String groundId) async {
     final snapshot = await _grounds.doc(groundId).get();
     if (!snapshot.exists) return null;
@@ -61,4 +67,8 @@ final myGroundsProvider = StreamProvider<List<Ground>>((ref) {
   final ownerId = ref.watch(currentUserProvider)?.uid;
   if (ownerId == null) return Stream.value([]);
   return ref.watch(groundRepositoryProvider).watchMyGrounds(ownerId);
+});
+
+final activeGroundsProvider = StreamProvider<List<Ground>>((ref) {
+  return ref.watch(groundRepositoryProvider).watchActiveGrounds();
 });

@@ -13,6 +13,8 @@ class AppTextField extends StatefulWidget {
     this.prefixIcon,
     this.suffixIcon,
     this.errorText,
+    this.onChanged,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -25,6 +27,8 @@ class AppTextField extends StatefulWidget {
   final IconData? prefixIcon;
   final Widget? suffixIcon;
   final String? errorText;
+  final ValueChanged<String>? onChanged;
+  final FocusNode? focusNode;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -53,6 +57,8 @@ class _AppTextFieldState extends State<AppTextField> {
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
         controller: widget.controller,
+        focusNode: widget.focusNode,
+        onChanged: widget.onChanged,
         validator: widget.validator,
         keyboardType: widget.keyboardType,
         obscureText: _obscured,

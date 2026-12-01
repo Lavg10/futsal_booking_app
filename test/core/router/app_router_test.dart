@@ -13,15 +13,15 @@ void main() {
     createdAt: null,
   );
 
-  test('pending owner goes to the owner dashboard after login', () {
-    expect(homeFor(pendingOwner), AppRoutes.owner);
+  test('pending owner is sent to the approval screen after login', () {
+    expect(homeFor(pendingOwner), AppRoutes.pending);
     expect(
       resolveRedirect(
         location: AppRoutes.login,
         user: pendingOwner,
         isLoading: false,
       ),
-      AppRoutes.owner,
+      AppRoutes.pending,
     );
     expect(
       resolveRedirect(
@@ -29,7 +29,26 @@ void main() {
         user: pendingOwner,
         isLoading: false,
       ),
-      AppRoutes.owner,
+      AppRoutes.pending,
+    );
+  });
+
+  test('pending owner cannot reach the owner dashboard or add ground', () {
+    expect(
+      resolveRedirect(
+        location: AppRoutes.owner,
+        user: pendingOwner,
+        isLoading: false,
+      ),
+      AppRoutes.pending,
+    );
+    expect(
+      resolveRedirect(
+        location: AppRoutes.newGround,
+        user: pendingOwner,
+        isLoading: false,
+      ),
+      AppRoutes.pending,
     );
   });
 
@@ -38,6 +57,35 @@ void main() {
       resolveRedirect(
         location: AppRoutes.pending,
         user: pendingOwner,
+        isLoading: false,
+      ),
+      isNull,
+    );
+  });
+
+  test('approved owner goes to the owner dashboard', () {
+    const approvedOwner = AppUser(
+      uid: 'owner-2',
+      email: 'approved@example.com',
+      displayName: 'Approved Owner',
+      role: AppRole.owner,
+      approvalStatus: ApprovalStatus.approved,
+      createdAt: null,
+    );
+
+    expect(homeFor(approvedOwner), AppRoutes.owner);
+    expect(
+      resolveRedirect(
+        location: AppRoutes.login,
+        user: approvedOwner,
+        isLoading: false,
+      ),
+      AppRoutes.owner,
+    );
+    expect(
+      resolveRedirect(
+        location: AppRoutes.newGround,
+        user: approvedOwner,
         isLoading: false,
       ),
       isNull,

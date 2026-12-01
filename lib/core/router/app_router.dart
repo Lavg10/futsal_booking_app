@@ -97,7 +97,9 @@ String? resolveRedirect({
     return location.startsWith(AppRoutes.admin) ? null : home;
   }
   if (user.role == AppRole.owner) {
-    if (location == AppRoutes.pending) return null;
+    if (!user.isApprovedOwner) {
+      return location == AppRoutes.pending ? null : AppRoutes.pending;
+    }
     return location.startsWith(AppRoutes.owner) ? null : home;
   }
   return location == AppRoutes.user ? null : home;
@@ -105,6 +107,8 @@ String? resolveRedirect({
 
 String homeFor(AppUser user) {
   if (user.isAdmin) return AppRoutes.admin;
-  if (user.role == AppRole.owner) return AppRoutes.owner;
+  if (user.role == AppRole.owner) {
+    return user.isApprovedOwner ? AppRoutes.owner : AppRoutes.pending;
+  }
   return AppRoutes.user;
 }

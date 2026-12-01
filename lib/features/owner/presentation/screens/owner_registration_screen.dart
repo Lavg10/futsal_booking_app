@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_section.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/image_picker_field.dart';
 import '../../../../shared/widgets/location_fields.dart';
+import '../../../auth/providers/auth_providers.dart';
 import '../../data/owner_repository.dart';
 import '../../providers/owner_providers.dart';
 
@@ -101,7 +102,16 @@ class _OwnerRegistrationScreenState
       );
       return;
     }
-    context.go(AppRoutes.pending);
+    await ref.read(authRepositoryProvider).signOut();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Registration submitted. You can sign in after admin approval.',
+        ),
+      ),
+    );
+    context.go(AppRoutes.login);
   }
 
   @override

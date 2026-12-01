@@ -88,17 +88,20 @@ class _PricingRuleEditorState extends State<PricingRuleEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              widget.title,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                widget.title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              value: _enabled,
+              onChanged: (value) {
+                setState(() => _enabled = value);
+                _notify();
+              },
             ),
-            value: _enabled,
-            onChanged: (value) {
-              setState(() => _enabled = value);
-              _notify();
-            },
           ),
           if (_enabled) ...[
             if (widget.showTimeWindow)

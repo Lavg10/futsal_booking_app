@@ -1,16 +1,16 @@
-import 'dart:io';
+import 'dart:convert';
 
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/cloudinary_constants.dart';
 
 class StorageService {
-  const StorageService(this._storage, this._uuid);
+  const StorageService(this._uuid);
 
-  final FirebaseStorage _storage;
   final Uuid _uuid;
 
   Future<String> uploadImage({
@@ -18,12 +18,33 @@ class StorageService {
     required XFile file,
     String? fileName,
   }) async {
-    final name = fileName ?? '${_uuid.v4()}.jpg';
-    final reference = _storage.ref().child(folderPath).child(name);
-    final bytes = await File(file.path).readAsBytes();
-    final metadata = SettableMetadata(contentType: 'image/jpeg');
-    final snapshot = await reference.putData(bytes, metadata);
-    return snapshot.ref.getDownloadURL();
+    final bytes = await file.readAsBytes();
+    final request =
+        http.MultipartRequest('POST', Uri.parse(CloudinaryConstants.uploadUrl))
+          ..fields['upload_preset'] = CloudinaryConstants.uploadPreset
+          ..fields['folder'] = folderPath
+          ..files.add(
+            http.MultipartFile.fromBytes(
+              'file',
+              bytes,
+              filename: fileName ?? '${_uuid.v4()}.jpg',
+            ),
+          );
+
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        'Image upload failed (${response.statusCode}): ${response.body}',
+      );
+    }
+
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final url = body['secure_url'] as String?;
+    if (url == null) {
+      throw Exception('Image upload failed: no URL returned');
+    }
+    return url;
   }
 
   Future<List<String>> uploadImages({
@@ -47,5 +68,5 @@ class StorageService {
 }
 
 final storageServiceProvider = Provider<StorageService>((ref) {
-  return StorageService(FirebaseStorage.instance, const Uuid());
+  return StorageService(const Uuid());
 });

@@ -19,13 +19,8 @@ service cloud.firestore {
 
     function isApprovedOwner() {
       return signedIn()
-        && exists(/databases/$(database)/documents/owners/$(request.auth.uid))
-        && get(/databases/$(database)/documents/owners/$(request.auth.uid)).data.isActive == true;
-    }
-
-    function ownsGround(groundId) {
-      return signedIn()
-        && get(/databases/$(database)/documents/grounds/$(groundId)).data.ownerId == request.auth.uid;
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approvalStatus == 'approved';
     }
 
     match /users/{uid} {
@@ -61,13 +56,17 @@ service cloud.firestore {
     }
 
     match /grounds/{groundId} {
-      allow read: if resource.data.isActive == true || isAdmin() || ownsGround(groundId);
+      allow read: if resource.data.isActive == true
+        || isAdmin()
+        || (signedIn() && resource.data.ownerId == request.auth.uid);
       allow create: if isApprovedOwner()
         && request.resource.data.ownerId == request.auth.uid;
       allow update: if isAdmin()
-        || (ownsGround(groundId)
+        || (signedIn()
+          && resource.data.ownerId == request.auth.uid
           && request.resource.data.ownerId == resource.data.ownerId);
-      allow delete: if isAdmin() || ownsGround(groundId);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.ownerId == request.auth.uid);
     }
   }
 }

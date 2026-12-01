@@ -4,6 +4,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_constants.dart';
 import '../domain/app_user.dart';
 
+class OwnerNotApprovedException implements Exception {
+  const OwnerNotApprovedException();
+
+  String get message =>
+      'Your owner account is waiting for admin approval. Please try again once approved.';
+
+  @override
+  String toString() => message;
+}
+
 class AuthRepository {
   AuthRepository(this._auth, this._firestore);
 
@@ -17,13 +27,22 @@ class AuthRepository {
     return _auth.authStateChanges().asyncExpand((user) {
       if (user == null) return Stream.value(null);
       return _users.doc(user.uid).snapshots().map((snapshot) {
-        if (!snapshot.exists) return null;
+        if (!snapshot.exists) {
+          return AppUser(
+            uid: user.uid,
+            email: user.email ?? '',
+            displayName: user.displayName ?? '',
+            role: AppRole.user,
+            approvalStatus: ApprovalStatus.none,
+            createdAt: null,
+          );
+        }
         return AppUser.fromFirestore(snapshot);
       });
     });
   }
 
-  Future<void> signIn({
+  Future<AppUser> signIn({
     required String email,
     required String password,
   }) async {
@@ -32,22 +51,34 @@ class AuthRepository {
       password: password,
     );
     final user = credential.user;
-    if (user == null) return;
+    if (user == null) throw StateError('Sign in failed');
 
     final snapshot = await _users.doc(user.uid).get();
-    if (snapshot.exists) return;
-
-    await _users.doc(user.uid).set({
-      ...AppUser(
+    if (!snapshot.exists) {
+      final appUser = AppUser(
         uid: user.uid,
         email: user.email ?? email.trim(),
         displayName: user.displayName ?? '',
         role: AppRole.user,
         approvalStatus: ApprovalStatus.none,
         createdAt: DateTime.now(),
-      ).toMap(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+      );
+      await _users.doc(user.uid).set({
+        ...appUser.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return appUser;
+    }
+
+    final appUser = AppUser.fromFirestore(snapshot);
+    final blockedPendingOwner = appUser.role == AppRole.owner &&
+        !appUser.isApprovedOwner &&
+        appUser.approvalStatus != ApprovalStatus.rejected;
+    if (blockedPendingOwner) {
+      await _auth.signOut();
+      throw const OwnerNotApprovedException();
+    }
+    return appUser;
   }
 
   Future<void> registerUser({
