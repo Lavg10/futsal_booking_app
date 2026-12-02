@@ -130,15 +130,16 @@ class _PricingRuleEditorState extends State<PricingRuleEditor> {
                 Expanded(
                   child: DropdownButtonFormField<SurchargeType>(
                     initialValue: _type,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Type'),
                     items: const [
                       DropdownMenuItem(
-                        value: SurchargeType.percent,
-                        child: Text('Percent (%)'),
-                      ),
-                      DropdownMenuItem(
                         value: SurchargeType.fixed,
                         child: Text('Fixed amount'),
+                      ),
+                      DropdownMenuItem(
+                        value: SurchargeType.percent,
+                        child: Text('Percent (%)'),
                       ),
                     ],
                     onChanged: (value) {

@@ -30,7 +30,7 @@ class SurchargeRule {
     enabled: false,
     start: '06:00',
     end: '12:00',
-    type: SurchargeType.percent,
+    type: SurchargeType.fixed,
     amount: 0,
   );
 
@@ -72,22 +72,22 @@ class PricingRules {
       enabled: true,
       start: '05:00',
       end: '06:00',
-      type: SurchargeType.percent,
-      amount: 10,
+      type: SurchargeType.fixed,
+      amount: 100,
     ),
     SurchargeRule(
       enabled: true,
       start: '18:00',
       end: '19:00',
-      type: SurchargeType.percent,
-      amount: 20,
+      type: SurchargeType.fixed,
+      amount: 200,
     ),
     SurchargeRule(
       enabled: true,
       start: '19:00',
-      end: '20:00',
-      type: SurchargeType.percent,
-      amount: 20,
+      end: '22:00',
+      type: SurchargeType.fixed,
+      amount: 200,
     ),
   ];
 
@@ -96,22 +96,22 @@ class PricingRules {
       enabled: false,
       start: '06:00',
       end: '12:00',
-      type: SurchargeType.percent,
-      amount: 10,
+      type: SurchargeType.fixed,
+      amount: 100,
     ),
     night: SurchargeRule(
       enabled: false,
       start: '18:00',
       end: '23:59',
-      type: SurchargeType.percent,
-      amount: 15,
+      type: SurchargeType.fixed,
+      amount: 150,
     ),
     saturday: SurchargeRule(
       enabled: false,
       start: '00:00',
       end: '23:59',
-      type: SurchargeType.percent,
-      amount: 20,
+      type: SurchargeType.fixed,
+      amount: 200,
     ),
   );
 
@@ -159,10 +159,16 @@ class TimeSlot {
 }
 
 class Ground {
+  static const sideOptions = ['5-a-side', '6-a-side', '7-a-side'];
+  static const defaultSide = '5-a-side';
+
   const Ground({
     required this.id,
     required this.ownerId,
     required this.name,
+    required this.businessName,
+    required this.phoneNumber,
+    required this.groundSide,
     required this.address,
     required this.description,
     required this.amenities,
@@ -181,6 +187,9 @@ class Ground {
   final String id;
   final String ownerId;
   final String name;
+  final String businessName;
+  final String phoneNumber;
+  final String groundSide;
   final String address;
   final String description;
   final List<String> amenities;
@@ -199,6 +208,9 @@ class Ground {
     String? id,
     String? ownerId,
     String? name,
+    String? businessName,
+    String? phoneNumber,
+    String? groundSide,
     String? address,
     String? description,
     List<String>? amenities,
@@ -215,6 +227,9 @@ class Ground {
       id: id ?? this.id,
       ownerId: ownerId ?? this.ownerId,
       name: name ?? this.name,
+      businessName: businessName ?? this.businessName,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      groundSide: groundSide ?? this.groundSide,
       address: address ?? this.address,
       description: description ?? this.description,
       amenities: amenities ?? this.amenities,
@@ -237,6 +252,9 @@ class Ground {
       id: doc.id,
       ownerId: data['ownerId'] as String? ?? '',
       name: data['name'] as String? ?? '',
+      businessName: data['businessName'] as String? ?? '',
+      phoneNumber: data['phoneNumber'] as String? ?? '',
+      groundSide: data['groundSide'] as String? ?? '',
       address: data['address'] as String? ?? '',
       description: data['description'] as String? ?? '',
       amenities: List<String>.from(data['amenities'] as List<dynamic>? ?? []),
@@ -260,6 +278,9 @@ class Ground {
   Map<String, dynamic> toMap() => {
     'ownerId': ownerId,
     'name': name,
+    'businessName': businessName,
+    'phoneNumber': phoneNumber,
+    'groundSide': groundSide,
     'address': address,
     'description': description,
     'amenities': amenities,

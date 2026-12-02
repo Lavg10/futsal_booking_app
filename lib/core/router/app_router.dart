@@ -7,10 +7,12 @@ import '../../features/auth/domain/app_user.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/providers/auth_providers.dart';
+import '../../features/owner/presentation/screens/ground_detail_screen.dart';
 import '../../features/owner/presentation/screens/ground_editor_route.dart';
 import '../../features/owner/presentation/screens/ground_editor_screen.dart';
 import '../../features/owner/presentation/screens/owner_dashboard_screen.dart';
 import '../../features/owner/presentation/screens/owner_pending_screen.dart';
+import '../../features/user/presentation/screens/ground_booking_screen.dart';
 import '../../features/user/presentation/screens/user_home_screen.dart';
 import 'app_routes.dart';
 
@@ -49,6 +51,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const GroundEditorScreen(),
       ),
       GoRoute(
+        path: AppRoutes.groundDetailPath,
+        builder: (_, state) => GroundDetailScreen(
+          groundId: state.pathParameters[AppRoutes.idParameter]!,
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.editGroundPath,
         builder: (_, state) => GroundEditorRoute(
           groundId: state.pathParameters[AppRoutes.idParameter]!,
@@ -65,6 +73,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: AppRoutes.user, builder: (_, _) => const UserHomeScreen()),
+      GoRoute(
+        path: AppRoutes.userGroundPath,
+        builder: (_, state) => GroundBookingScreen(
+          groundId: state.pathParameters[AppRoutes.idParameter]!,
+        ),
+      ),
     ],
     redirect: (_, state) => resolveRedirect(
       location: state.matchedLocation,
@@ -102,7 +116,9 @@ String? resolveRedirect({
     }
     return location.startsWith(AppRoutes.owner) ? null : home;
   }
-  return location == AppRoutes.user ? null : home;
+  return location == AppRoutes.user || location.startsWith('${AppRoutes.user}/')
+      ? null
+      : home;
 }
 
 String homeFor(AppUser user) {

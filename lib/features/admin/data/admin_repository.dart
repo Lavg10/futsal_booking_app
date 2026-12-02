@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../owner/domain/futsal_profile.dart';
 import '../../owner/domain/owner_application.dart';
 
 class AdminRepository {
@@ -17,15 +18,17 @@ class AdminRepository {
         .where('status', isEqualTo: AppConstants.statusPending)
         .snapshots()
         .map((snapshot) {
-      final applications = snapshot.docs.map(OwnerApplication.fromFirestore).toList();
-      applications.sort((a, b) {
-        final left = a.submittedAt;
-        final right = b.submittedAt;
-        if (left == null || right == null) return 0;
-        return right.compareTo(left);
-      });
-      return applications;
-    });
+          final applications = snapshot.docs
+              .map(OwnerApplication.fromFirestore)
+              .toList();
+          applications.sort((a, b) {
+            final left = a.submittedAt;
+            final right = b.submittedAt;
+            if (left == null || right == null) return 0;
+            return right.compareTo(left);
+          });
+          return applications;
+        });
   }
 
   Future<OwnerApplication?> getApplication(String uid) async {
@@ -67,6 +70,12 @@ class AdminRepository {
       },
     );
     await batch.commit();
+    try {
+      await _firestore
+          .collection(AppConstants.futsalsCollection)
+          .doc(application.uid)
+          .set(FutsalProfile.fromApplication(application).toMap());
+    } catch (_) {}
   }
 
   Future<void> rejectApplication({
@@ -81,10 +90,9 @@ class AdminRepository {
       'reviewedBy': adminUid,
       'rejectionReason': reason.trim(),
     });
-    batch.update(
-      _firestore.collection(AppConstants.usersCollection).doc(uid),
-      {'approvalStatus': AppConstants.statusRejected},
-    );
+    batch.update(_firestore.collection(AppConstants.usersCollection).doc(uid), {
+      'approvalStatus': AppConstants.statusRejected,
+    });
     await batch.commit();
   }
 }
@@ -93,6 +101,8 @@ final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return AdminRepository(FirebaseFirestore.instance);
 });
 
-final pendingOwnerApplicationsProvider = StreamProvider<List<OwnerApplication>>((ref) {
-  return ref.watch(adminRepositoryProvider).watchPendingApplications();
-});
+final pendingOwnerApplicationsProvider = StreamProvider<List<OwnerApplication>>(
+  (ref) {
+    return ref.watch(adminRepositoryProvider).watchPendingApplications();
+  },
+);

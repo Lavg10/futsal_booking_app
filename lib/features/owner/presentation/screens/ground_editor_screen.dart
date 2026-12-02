@@ -5,14 +5,16 @@ import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/router/app_routes.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_section.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/image_picker_field.dart';
-import '../../../../shared/widgets/location_fields.dart';
 import '../../../auth/providers/auth_providers.dart';
+import '../../data/owner_repository.dart';
 import '../../domain/ground.dart';
+import '../../domain/owner_application.dart';
 import '../../domain/slot_generator.dart';
 import '../../providers/owner_providers.dart';
 import '../widgets/pricing_rule_editor.dart';
@@ -30,22 +32,20 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
   static const _peakTitles = [
     'Morning peak (5-6 AM)',
     'Evening peak (6-7 PM)',
-    'Evening peak (7-8 PM)',
+    'Evening peak (7-10 PM)',
   ];
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-  late final TextEditingController _addressController;
   late final TextEditingController _descriptionController;
   late final TextEditingController _amenitiesController;
   late final TextEditingController _basePriceController;
-  late final TextEditingController _latitudeController;
-  late final TextEditingController _longitudeController;
 
   late SurchargeRule _morning;
   late SurchargeRule _night;
   late SurchargeRule _saturday;
   late List<SurchargeRule> _peakRules;
+  late String _groundSide;
   late TimeOfDay _open;
   late TimeOfDay _close;
   late int _durationMinutes;
@@ -56,7 +56,6 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
     super.initState();
     final ground = widget.ground;
     _nameController = TextEditingController(text: ground?.name ?? '');
-    _addressController = TextEditingController(text: ground?.address ?? '');
     _descriptionController = TextEditingController(
       text: ground?.description ?? '',
     );
@@ -66,12 +65,9 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
     _basePriceController = TextEditingController(
       text: ground?.basePrice.toStringAsFixed(0) ?? '',
     );
-    _latitudeController = TextEditingController(
-      text: ground?.latitude.toString() ?? '',
-    );
-    _longitudeController = TextEditingController(
-      text: ground?.longitude.toString() ?? '',
-    );
+    _groundSide = ground?.groundSide.isNotEmpty == true
+        ? ground!.groundSide
+        : Ground.defaultSide;
     _morning = ground?.pricingRules.morning ?? PricingRules.defaults.morning;
     _night = ground?.pricingRules.night ?? PricingRules.defaults.night;
     _saturday = ground?.pricingRules.saturday ?? PricingRules.defaults.saturday;
@@ -95,12 +91,9 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _addressController.dispose();
     _descriptionController.dispose();
     _amenitiesController.dispose();
     _basePriceController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
     super.dispose();
   }
 
@@ -136,20 +129,80 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
       return;
     }
 
+    final existingGround = widget.ground;
+    OwnerApplication? application;
+    final needsOwnerDetails =
+        existingGround == null ||
+        existingGround.businessName.isEmpty ||
+        existingGround.phoneNumber.isEmpty;
+    if (needsOwnerDetails) {
+      try {
+        application = await ref
+            .read(ownerRepositoryProvider)
+            .getApplication(ownerId);
+      } catch (error) {
+        if (existingGround == null) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Could not load your owner details: $error'),
+            ),
+          );
+          return;
+        }
+      }
+      if (!mounted) return;
+    }
+
+    String address;
+    double latitude;
+    double longitude;
+    if (existingGround != null) {
+      address = existingGround.address;
+      latitude = existingGround.latitude;
+      longitude = existingGround.longitude;
+    } else {
+      if (application == null || application.address.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Add your address in owner registration before creating a ground.',
+            ),
+          ),
+        );
+        return;
+      }
+      address = application.address.trim();
+      latitude = application.latitude;
+      longitude = application.longitude;
+    }
+
+    final businessName =
+        existingGround != null && existingGround.businessName.isNotEmpty
+        ? existingGround.businessName
+        : (application?.businessName.trim() ?? '');
+    final phoneNumber =
+        existingGround != null && existingGround.phoneNumber.isNotEmpty
+        ? existingGround.phoneNumber
+        : (application?.phoneNumber.trim() ?? '');
+
     final ground = Ground(
-      id: widget.ground?.id ?? const Uuid().v4(),
+      id: existingGround?.id ?? const Uuid().v4(),
       ownerId: ownerId,
       name: _nameController.text.trim(),
-      address: _addressController.text.trim(),
+      businessName: businessName,
+      phoneNumber: phoneNumber,
+      groundSide: _groundSide,
+      address: address,
       description: _descriptionController.text.trim(),
       amenities: _amenitiesController.text
           .split(',')
           .map((item) => item.trim())
           .where((item) => item.isNotEmpty)
           .toList(),
-      latitude: double.parse(_latitudeController.text),
-      longitude: double.parse(_longitudeController.text),
-      geohash: widget.ground?.geohash ?? '',
+      latitude: latitude,
+      longitude: longitude,
+      geohash: existingGround?.geohash ?? '',
       basePrice: double.parse(_basePriceController.text),
       pricingRules: PricingRules(
         morning: _morning,
@@ -158,10 +211,10 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
         peakRules: _peakRules,
       ),
       slots: slots,
-      imageUrls: widget.ground?.imageUrls ?? const [],
-      isActive: widget.ground?.isActive ?? true,
-      createdAt: widget.ground?.createdAt,
-      updatedAt: widget.ground?.updatedAt,
+      imageUrls: existingGround?.imageUrls ?? const [],
+      isActive: existingGround?.isActive ?? true,
+      createdAt: existingGround?.createdAt,
+      updatedAt: existingGround?.updatedAt,
     );
 
     await ref
@@ -186,6 +239,14 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(groundSaveControllerProvider).isLoading;
+    final ownerApplication = ref.watch(myOwnerApplicationProvider).value;
+    final existingGround = widget.ground;
+    final locationAddress =
+        existingGround?.address ?? ownerApplication?.address ?? '';
+    final locationLatitude =
+        existingGround?.latitude ?? ownerApplication?.latitude;
+    final locationLongitude =
+        existingGround?.longitude ?? ownerApplication?.longitude;
 
     return Scaffold(
       appBar: AppBar(
@@ -210,13 +271,22 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
                       validator: (value) =>
                           Validators.required(value, 'Ground name'),
                     ),
-                    AppTextField(
-                      controller: _addressController,
-                      label: 'Address',
-                      prefixIcon: Icons.location_city_outlined,
-                      maxLines: 2,
-                      validator: (value) =>
-                          Validators.required(value, 'Address'),
+                    DropdownButtonFormField<String>(
+                      initialValue: _groundSide,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Ground side',
+                        prefixIcon: Icon(Icons.groups_2_outlined),
+                      ),
+                      items: [
+                        for (final side in Ground.sideOptions)
+                          DropdownMenuItem(value: side, child: Text(side)),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _groundSide = value);
+                        }
+                      },
                     ),
                     AppTextField(
                       controller: _descriptionController,
@@ -236,11 +306,14 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
                 AppSection(
                   title: 'Location',
                   icon: Icons.pin_drop_outlined,
-                  subtitle: 'Helps players find your ground',
+                  subtitle: existingGround == null
+                      ? 'Taken from your owner registration'
+                      : 'Saved with this ground',
                   children: [
-                    LocationFields(
-                      latitudeController: _latitudeController,
-                      longitudeController: _longitudeController,
+                    _LocationSummary(
+                      address: locationAddress,
+                      latitude: locationLatitude,
+                      longitude: locationLongitude,
                     ),
                   ],
                 ),
@@ -332,7 +405,7 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
                 AppSection(
                   title: 'Peak hour prices',
                   icon: Icons.local_fire_department_outlined,
-                  subtitle: 'Higher rates for 5-6 AM, 6-7 PM and 7-8 PM',
+                  subtitle: 'Higher rates for 5-6 AM, 6-7 PM and 7-10 PM',
                   children: [
                     for (var i = 0; i < _peakRules.length; i++) ...[
                       PricingRuleEditor(
@@ -386,6 +459,71 @@ class _GroundEditorScreenState extends ConsumerState<GroundEditorScreen> {
     return TimeOfDay(
       hour: int.tryParse(parts.first) ?? 0,
       minute: parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
+    );
+  }
+}
+
+class _LocationSummary extends StatelessWidget {
+  const _LocationSummary({
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final String address;
+  final double? latitude;
+  final double? longitude;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasCoordinates = latitude != null && longitude != null;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  address.isEmpty
+                      ? 'Loading your registered location...'
+                      : address,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (hasCoordinates) ...[
+            const SizedBox(height: 6),
+            Text(
+              '${latitude!.toStringAsFixed(6)}, '
+              '${longitude!.toStringAsFixed(6)}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

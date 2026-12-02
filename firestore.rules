@@ -55,6 +55,11 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    match /futsals/{uid} {
+      allow read: if signedIn();
+      allow create, update, delete: if isOwnUser(uid) || isAdmin();
+    }
+
     match /grounds/{groundId} {
       allow read: if resource.data.isActive == true
         || isAdmin()
@@ -67,6 +72,16 @@ service cloud.firestore {
           && request.resource.data.ownerId == resource.data.ownerId);
       allow delete: if isAdmin()
         || (signedIn() && resource.data.ownerId == request.auth.uid);
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'confirmed'
+        && bookingId == request.resource.data.groundId + '_' + request.resource.data.date + '_' + request.resource.data.slotId
+        && get(/databases/$(database)/documents/grounds/$(request.resource.data.groundId)).data.isActive == true;
+      allow update, delete: if false;
     }
   }
 }

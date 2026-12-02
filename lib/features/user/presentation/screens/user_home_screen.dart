@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/location/location_service.dart';
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../auth/providers/auth_providers.dart';
@@ -17,7 +19,7 @@ class UserHomeScreen extends ConsumerWidget {
     final firstName = user?.displayName.trim().split(' ').first;
     final radius = ref.watch(nearbyRadiusKmProvider);
     final locationAsync = ref.watch(userLocationProvider);
-    final nearbyAsync = ref.watch(nearbyGroundsProvider);
+    final nearbyAsync = ref.watch(nearbyFutsalsProvider);
     final count = nearbyAsync.value?.length;
 
     return Scaffold(
@@ -36,8 +38,7 @@ class UserHomeScreen extends ConsumerWidget {
             children: [
               _Header(
                 name: firstName?.isEmpty ?? true ? 'player' : firstName!,
-                onSignOut: () =>
-                    ref.read(authRepositoryProvider).signOut(),
+                onSignOut: () => ref.read(authRepositoryProvider).signOut(),
               ),
               const SizedBox(height: 18),
               _LocationCard(
@@ -50,7 +51,7 @@ class UserHomeScreen extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Nearby grounds',
+                      'Nearby futsals',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -78,17 +79,15 @@ class UserHomeScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               _RadiusSelector(
                 selectedKm: radius,
-                onChanged: (value) => ref
-                    .read(nearbyRadiusKmProvider.notifier)
-                    .setRadius(value),
+                onChanged: (value) =>
+                    ref.read(nearbyRadiusKmProvider.notifier).setRadius(value),
               ),
               const SizedBox(height: 16),
               _NearbyContent(
                 locationAsync: locationAsync,
                 nearbyAsync: nearbyAsync,
                 radiusKm: radius,
-                onRefreshLocation: () =>
-                    ref.invalidate(userLocationProvider),
+                onRefreshLocation: () => ref.invalidate(userLocationProvider),
                 onRefreshGrounds: () => ref.invalidate(activeGroundsProvider),
                 onWidenRadius: () =>
                     ref.read(nearbyRadiusKmProvider.notifier).setRadius(10),
@@ -209,10 +208,7 @@ class _LocationCard extends StatelessWidget {
               children: [
                 const Text(
                   'Your location',
-                  style: TextStyle(
-                    color: Color(0xB3EAF6F0),
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Color(0xB3EAF6F0), fontSize: 12),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -300,9 +296,7 @@ class _RadiusChip extends StatelessWidget {
     return Material(
       color: selected ? AppColors.primary : AppColors.surfaceBright,
       shape: StadiumBorder(
-        side: BorderSide(
-          color: selected ? AppColors.primary : AppColors.line,
-        ),
+        side: BorderSide(color: selected ? AppColors.primary : AppColors.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -334,7 +328,7 @@ class _NearbyContent extends StatelessWidget {
   });
 
   final AsyncValue<LocationCoordinates?> locationAsync;
-  final AsyncValue<List<NearbyGround>> nearbyAsync;
+  final AsyncValue<List<NearbyFutsal>> nearbyAsync;
   final double radiusKm;
   final VoidCallback onRefreshLocation;
   final VoidCallback onRefreshGrounds;
@@ -343,7 +337,7 @@ class _NearbyContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (locationAsync.isLoading) {
-      return const _LoadingCard(label: 'Finding grounds around you...');
+      return const _LoadingCard(label: 'Finding futsals around you...');
     }
     if (locationAsync.hasError) {
       return _MessageCard(
@@ -359,7 +353,7 @@ class _NearbyContent extends StatelessWidget {
         icon: Icons.location_off_outlined,
         title: 'Turn on location',
         message:
-            'Allow location access so we can show futsal grounds within '
+            'Allow location access so we can show futsals within '
             '${radiusKm.toInt()} km of you.',
         actionLabel: 'Use my location',
         onAction: onRefreshLocation,
@@ -367,10 +361,10 @@ class _NearbyContent extends StatelessWidget {
     }
 
     return nearbyAsync.when(
-      loading: () => const _LoadingCard(label: 'Loading nearby grounds...'),
+      loading: () => const _LoadingCard(label: 'Loading nearby futsals...'),
       error: (error, stack) => _MessageCard(
         icon: Icons.wifi_off_rounded,
-        title: 'Could not load grounds',
+        title: 'Could not load futsals',
         message: '$error',
         actionLabel: 'Retry',
         onAction: onRefreshGrounds,
@@ -379,9 +373,9 @@ class _NearbyContent extends StatelessWidget {
         if (items.isEmpty) {
           return _MessageCard(
             icon: Icons.scatter_plot_outlined,
-            title: 'No grounds within ${radiusKm.toInt()} km',
+            title: 'No futsals within ${radiusKm.toInt()} km',
             message:
-                'There are no active futsal grounds close to your saved '
+                'There are no active futsals close to your saved '
                 'location yet.',
             actionLabel: radiusKm < 10 ? 'Expand search to 10 km' : null,
             onAction: radiusKm < 10 ? onWidenRadius : null,
@@ -393,7 +387,7 @@ class _NearbyContent extends StatelessWidget {
             for (final item in items)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: _NearbyGroundCard(item: item),
+                child: _NearbyFutsalCard(futsal: item),
               ),
           ],
         );
@@ -420,10 +414,7 @@ class _LoadingCard extends StatelessWidget {
         children: [
           const CircularProgressIndicator(),
           const SizedBox(height: 14),
-          Text(
-            label,
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
+          Text(label, style: const TextStyle(color: AppColors.textSecondary)),
         ],
       ),
     );
@@ -495,19 +486,22 @@ class _MessageCard extends StatelessWidget {
   }
 }
 
-class _NearbyGroundCard extends StatelessWidget {
-  const _NearbyGroundCard({required this.item});
+class _NearbyFutsalCard extends StatelessWidget {
+  const _NearbyFutsalCard({required this.futsal});
 
-  final NearbyGround item;
+  final NearbyFutsal futsal;
 
   @override
   Widget build(BuildContext context) {
-    final ground = item.ground;
+    final lowestBase = futsal.grounds
+        .map((item) => item.ground.basePrice)
+        .reduce((a, b) => a < b ? a : b);
+    final groundCount = futsal.grounds.length;
 
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _showDetails(context),
+        onTap: () => _showFutsal(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -516,11 +510,11 @@ class _NearbyGroundCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (ground.imageUrls.isEmpty)
+                  if (futsal.coverImageUrl == null)
                     const _CoverPlaceholder()
                   else
                     Image.network(
-                      ground.imageUrls.first,
+                      futsal.coverImageUrl!,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const _CoverPlaceholder(),
                     ),
@@ -553,7 +547,7 @@ class _NearbyGroundCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            formatDistance(item.distanceKm),
+                            formatDistance(futsal.distanceKm),
                             style: const TextStyle(
                               color: AppColors.primaryDark,
                               fontSize: 11.5,
@@ -577,7 +571,7 @@ class _NearbyGroundCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        'Base ${ground.basePrice.toStringAsFixed(0)}',
+                        'From ${lowestBase.toStringAsFixed(0)}',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11.5,
@@ -595,10 +589,31 @@ class _NearbyGroundCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    ground.name,
+                    futsal.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.call_outlined,
+                        size: 15,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        futsal.phoneNumber.isEmpty
+                            ? 'Phone not available'
+                            : futsal.phoneNumber,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -612,7 +627,7 @@ class _NearbyGroundCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          ground.address,
+                          futsal.address,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -629,17 +644,18 @@ class _NearbyGroundCard extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       _Tag(
-                        icon: Icons.schedule,
-                        label: '${ground.slots.length} slots',
+                        icon: Icons.sports_soccer,
+                        label:
+                            '$groundCount ${groundCount == 1 ? 'ground' : 'grounds'}',
                       ),
-                      if (ground.amenities.isNotEmpty)
-                        _Tag(
-                          icon: Icons.check_circle_outline,
-                          label: '${ground.amenities.length} amenities',
-                        ),
+                      _Tag(
+                        icon: Icons.schedule,
+                        label:
+                            '${futsal.grounds.fold<int>(0, (sum, item) => sum + item.ground.slots.length)} slots',
+                      ),
                       const _Tag(
-                        icon: Icons.lock_open_rounded,
-                        label: 'Open now',
+                        icon: Icons.touch_app_rounded,
+                        label: 'View grounds',
                       ),
                     ],
                   ),
@@ -652,24 +668,23 @@ class _NearbyGroundCard extends StatelessWidget {
     );
   }
 
-  void _showDetails(BuildContext context) {
+  void _showFutsal(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => _GroundDetailsSheet(item: item),
+      builder: (sheetContext) => _FutsalGroundsSheet(futsal: futsal),
     );
   }
 }
 
-class _GroundDetailsSheet extends StatelessWidget {
-  const _GroundDetailsSheet({required this.item});
+class _FutsalGroundsSheet extends StatelessWidget {
+  const _FutsalGroundsSheet({required this.futsal});
 
-  final NearbyGround item;
+  final NearbyFutsal futsal;
 
   @override
   Widget build(BuildContext context) {
-    final ground = item.ground;
     return SafeArea(
       top: false,
       child: Padding(
@@ -679,24 +694,27 @@ class _GroundDetailsSheet extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: SizedBox(
-                  height: 170,
-                  width: double.infinity,
-                  child: ground.imageUrls.isEmpty
-                      ? const _CoverPlaceholder()
-                      : Image.network(
-                          ground.imageUrls.first,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const _CoverPlaceholder(),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                ground.name,
-                style: Theme.of(context).textTheme.titleLarge,
+              Text(futsal.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.call_outlined,
+                    size: 15,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    futsal.phoneNumber.isEmpty
+                        ? 'Phone not available'
+                        : futsal.phoneNumber,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               Row(
@@ -708,7 +726,7 @@ class _GroundDetailsSheet extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    '${formatDistance(item.distanceKm)} away',
+                    '${formatDistance(futsal.distanceKm)} away',
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -717,62 +735,35 @@ class _GroundDetailsSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
-                ground.address,
+                futsal.address,
                 style: const TextStyle(color: AppColors.textSecondary),
               ),
-              if (ground.description.trim().isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(ground.description),
-              ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               Row(
                 children: [
                   Expanded(
-                    child: _DetailStat(
-                      icon: Icons.currency_exchange,
-                      label: 'Base price',
-                      value: ground.basePrice.toStringAsFixed(0),
+                    child: Text(
+                      'Grounds at this futsal',
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _DetailStat(
-                      icon: Icons.schedule,
-                      label: 'Slots',
-                      value: '${ground.slots.length}',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _DetailStat(
-                      icon: Icons.group_outlined,
-                      label: 'Amenities',
-                      value: '${ground.amenities.length}',
+                  Text(
+                    '${futsal.grounds.length}',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
-              if (ground.amenities.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                Text(
-                  'Amenities',
-                  style: Theme.of(context).textTheme.titleSmall,
+              const SizedBox(height: 10),
+              for (final item in futsal.grounds)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _FutsalGroundRow(item: item),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final amenity in ground.amenities)
-                      Chip(
-                        label: Text(amenity),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                  ],
-                ),
-              ],
             ],
           ),
         ),
@@ -781,46 +772,85 @@ class _GroundDetailsSheet extends StatelessWidget {
   }
 }
 
-class _DetailStat extends StatelessWidget {
-  const _DetailStat({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+class _FutsalGroundRow extends StatelessWidget {
+  const _FutsalGroundRow({required this.item});
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final NearbyGround item;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    final ground = item.ground;
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
         borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 16, color: AppColors.primary),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
+        onTap: () => context.push(AppRoutes.userGround(ground.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  height: 58,
+                  width: 58,
+                  child: ground.imageUrls.isEmpty
+                      ? const _CoverPlaceholder()
+                      : Image.network(
+                          ground.imageUrls.first,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const _CoverPlaceholder(),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ground.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        if (ground.groundSide.isNotEmpty) ground.groundSide,
+                        'Base ${ground.basePrice.toStringAsFixed(0)}',
+                        '${ground.slots.length} slots',
+                      ].join(' • '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                formatDistance(item.distanceKm),
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondary,
+              ),
+            ],
           ),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -873,11 +903,7 @@ class _CoverPlaceholder extends StatelessWidget {
         ),
       ),
       child: const Center(
-        child: Icon(
-          Icons.sports_soccer,
-          size: 44,
-          color: AppColors.primary,
-        ),
+        child: Icon(Icons.sports_soccer, size: 44, color: AppColors.primary),
       ),
     );
   }

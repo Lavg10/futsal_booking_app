@@ -53,7 +53,7 @@ void main() {
     final breakdown = PricingCalculator.calculate(
       basePrice: 1000,
       rules: baseRules,
-      start: DateTime(2026, 11, 24, 20),
+      start: DateTime(2026, 11, 24, 22),
     );
     expect(breakdown.night, 50);
     expect(breakdown.total, 1050);
@@ -70,7 +70,7 @@ void main() {
     expect(breakdown.total, 1300);
   });
 
-  test('peak rules make 5-6 AM and evening slots more expensive', () {
+  test('peak rules make 5-6 AM and 7-10 PM slots more expensive', () {
     final rules = baseRules.copyWithNight(
       const SurchargeRule(
         enabled: false,
@@ -103,6 +103,22 @@ void main() {
     );
     expect(lateEvening.peak, 200);
     expect(lateEvening.total, 1200);
+
+    final ninePm = PricingCalculator.calculate(
+      basePrice: 1000,
+      rules: rules,
+      start: DateTime(2026, 11, 24, 21),
+    );
+    expect(ninePm.peak, 200);
+    expect(ninePm.total, 1200);
+
+    final tenPm = PricingCalculator.calculate(
+      basePrice: 1000,
+      rules: rules,
+      start: DateTime(2026, 11, 24, 22),
+    );
+    expect(tenPm.peak, 0);
+    expect(tenPm.total, 1000);
   });
 
   test('peak surcharge can be disabled by the owner', () {

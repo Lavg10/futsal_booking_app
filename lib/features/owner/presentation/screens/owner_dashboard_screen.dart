@@ -214,7 +214,7 @@ class _OwnerHomeTab extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _RecentGroundTile(
                   ground: ground,
-                  onTap: onOpenGrounds,
+                  onTap: () => context.push(AppRoutes.groundDetail(ground.id)),
                 ),
               ),
         ],
@@ -282,10 +282,7 @@ class _DashboardHero extends StatelessWidget {
                   children: [
                     const Text(
                       'Welcome back',
-                      style: TextStyle(
-                        color: Color(0xB3EAF6F0),
-                        fontSize: 13,
-                      ),
+                      style: TextStyle(color: Color(0xB3EAF6F0), fontSize: 13),
                     ),
                     Text(
                       firstName,
@@ -795,8 +792,7 @@ class _GroundsTabState extends State<_GroundsTab> {
                       label: 'All',
                       count: items.length,
                       selected: _filter == _GroundFilter.all,
-                      onTap: () =>
-                          setState(() => _filter = _GroundFilter.all),
+                      onTap: () => setState(() => _filter = _GroundFilter.all),
                     ),
                     const SizedBox(width: 8),
                     _FilterPill(
@@ -856,9 +852,7 @@ class _FilterPill extends StatelessWidget {
     return Material(
       color: selected ? AppColors.primary : AppColors.surfaceBright,
       shape: StadiumBorder(
-        side: BorderSide(
-          color: selected ? AppColors.primary : AppColors.line,
-        ),
+        side: BorderSide(color: selected ? AppColors.primary : AppColors.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -878,10 +872,7 @@ class _FilterPill extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: selected ? Colors.white24 : AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
@@ -960,10 +951,7 @@ class _BookingsTab extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          Text(
-            'Reservations',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('Reservations', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 2),
           const Text(
             'Track bookings and revenue from your venues.',
@@ -1111,10 +1099,7 @@ class _FeatureRow extends StatelessWidget {
         title,
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 12.5),
-      ),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12.5)),
     );
   }
 }
@@ -1159,108 +1144,116 @@ class _GroundCard extends ConsumerWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _GroundCover(ground: ground),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  ground.name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        ground.address,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
+      child: InkWell(
+        onTap: () => context.push(AppRoutes.groundDetail(ground.id)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _GroundCover(ground: ground),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ground.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 16,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          ground.address,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _InfoChip(
-                      icon: Icons.currency_exchange,
-                      label: 'Base ${ground.basePrice.toStringAsFixed(0)}',
-                    ),
-                    _InfoChip(
-                      icon: Icons.schedule,
-                      label: '${ground.slots.length} slots',
-                    ),
-                    if (ground.amenities.isNotEmpty)
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
                       _InfoChip(
-                        icon: Icons.check_circle_outline,
-                        label: '${ground.amenities.length} amenities',
+                        icon: Icons.currency_exchange,
+                        label: 'Base ${ground.basePrice.toStringAsFixed(0)}',
                       ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Divider(height: 1),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    TextButton.icon(
-                      onPressed: () =>
-                          context.push(AppRoutes.editGround(ground.id)),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Edit'),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      _InfoChip(
+                        icon: Icons.schedule,
+                        label: '${ground.slots.length} slots',
                       ),
-                    ),
-                    TextButton.icon(
-                      onPressed: confirmDelete,
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: const Text('Delete'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      if (ground.groundSide.isNotEmpty)
+                        _InfoChip(
+                          icon: Icons.groups_2_outlined,
+                          label: ground.groundSide,
+                        ),
+                      if (ground.amenities.isNotEmpty)
+                        _InfoChip(
+                          icon: Icons.check_circle_outline,
+                          label: '${ground.amenities.length} amenities',
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Divider(height: 1),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            context.push(AppRoutes.editGround(ground.id)),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit'),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      ground.isActive ? 'Open' : 'Closed',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: ground.isActive
-                            ? AppColors.success
-                            : AppColors.warning,
+                      TextButton.icon(
+                        onPressed: confirmDelete,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Delete'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
                       ),
-                    ),
-                    Switch(
-                      value: ground.isActive,
-                      onChanged: (value) => ref
-                          .read(groundRepositoryProvider)
-                          .setActive(ground.id, value),
-                    ),
-                  ],
-                ),
-              ],
+                      const Spacer(),
+                      Text(
+                        ground.isActive ? 'Open' : 'Closed',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: ground.isActive
+                              ? AppColors.success
+                              : AppColors.warning,
+                        ),
+                      ),
+                      Switch(
+                        value: ground.isActive,
+                        onChanged: (value) => ref
+                            .read(groundRepositoryProvider)
+                            .setActive(ground.id, value),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

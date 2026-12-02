@@ -13,7 +13,9 @@ class AppRoutes {
   static const String admin = '/admin';
   static const String user = '/user';
 
+  static const String groundDetailPath = '/owner/grounds/:id';
   static const String editGroundPath = '/owner/grounds/:id/edit';
+  static const String userGroundPath = '/user/grounds/:id';
   static const String applicationDetailPath = '/admin/applications/:id';
   static const String idParameter = 'id';
 
@@ -24,7 +26,11 @@ class AppRoutes {
     registerUser,
   ];
 
+  static String groundDetail(String groundId) => '/owner/grounds/$groundId';
+
   static String editGround(String groundId) => '/owner/grounds/$groundId/edit';
+
+  static String userGround(String groundId) => '/user/grounds/$groundId';
 
   static String applicationDetail(String applicationId) =>
       '/admin/applications/$applicationId';

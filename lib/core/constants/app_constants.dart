@@ -2,7 +2,9 @@ abstract final class AppConstants {
   static const String usersCollection = 'users';
   static const String ownerApplicationsCollection = 'ownerApplications';
   static const String ownersCollection = 'owners';
+  static const String futsalsCollection = 'futsals';
   static const String groundsCollection = 'grounds';
+  static const String bookingsCollection = 'bookings';
 
   static const String ownerDocumentsPath = 'owner-documents';
   static const String groundImagesPath = 'ground-images';
