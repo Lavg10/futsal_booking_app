@@ -12,10 +12,16 @@ class Booking {
     required this.end,
     required this.price,
     required this.status,
+    this.groundName = '',
+    this.userName = '',
+    this.userPhone = '',
     this.createdAt,
+    this.reviewedAt,
   });
 
+  static const statusPending = 'pending';
   static const statusConfirmed = 'confirmed';
+  static const statusRejected = 'rejected';
   static const statusCancelled = 'cancelled';
 
   final String id;
@@ -28,9 +34,21 @@ class Booking {
   final String end;
   final double price;
   final String status;
+  final String groundName;
+  final String userName;
+  final String userPhone;
   final DateTime? createdAt;
+  final DateTime? reviewedAt;
+
+  bool get isPending => status == statusPending;
 
   bool get isConfirmed => status == statusConfirmed;
+
+  bool get isRejected => status == statusRejected;
+
+  bool get isCancelled => status == statusCancelled;
+
+  bool get isActive => isPending || isConfirmed;
 
   String get groundDate => '$groundId|$date';
 
@@ -54,8 +72,12 @@ class Booking {
       start: data['start'] as String? ?? '',
       end: data['end'] as String? ?? '',
       price: (data['price'] as num?)?.toDouble() ?? 0,
-      status: data['status'] as String? ?? statusConfirmed,
+      status: data['status'] as String? ?? statusPending,
+      groundName: data['groundName'] as String? ?? '',
+      userName: data['userName'] as String? ?? '',
+      userPhone: data['userPhone'] as String? ?? '',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+      reviewedAt: (data['reviewedAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -70,6 +92,9 @@ class Booking {
     'end': end,
     'price': price,
     'status': status,
+    'groundName': groundName,
+    'userName': userName,
+    'userPhone': userPhone,
     'createdAt': FieldValue.serverTimestamp(),
   };
 }

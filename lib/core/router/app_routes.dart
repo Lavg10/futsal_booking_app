@@ -12,6 +12,7 @@ class AppRoutes {
   static const String newGround = '/owner/grounds/new';
   static const String admin = '/admin';
   static const String user = '/user';
+  static const String userBookings = '/user/bookings';
 
   static const String groundDetailPath = '/owner/grounds/:id';
   static const String editGroundPath = '/owner/grounds/:id/edit';

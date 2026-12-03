@@ -64,12 +64,12 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
     final dateKey = DateFormat('yyyy-MM-dd').format(_selectedDate);
     final query = BookingQuery(groundId: ground.id, date: dateKey);
     final bookingsAsync = ref.watch(groundBookingsProvider(query));
-    final bookedSlots =
-        bookingsAsync.value
-            ?.where((booking) => booking.isConfirmed)
-            .map((booking) => booking.slotId)
-            .toSet() ??
-        const <String>{};
+    final slotStatuses = <String, String>{};
+    for (final booking in bookingsAsync.value ?? const <Booking>[]) {
+      if (booking.isActive) {
+        slotStatuses[booking.slotId] = booking.status;
+      }
+    }
     final now = DateTime.now();
     final days = List.generate(
       7,
@@ -139,13 +139,13 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
             _SlotCard(
               slot: ground.slots[i],
               price: _slotPrice(ground, ground.slots[i]),
-              isBooked: bookedSlots.contains(ground.slots[i].id),
+              bookingStatus: slotStatuses[ground.slots[i].id],
               isPast: _slotDateTime(
                 _selectedDate,
                 ground.slots[i].start,
               ).isBefore(now),
               isSaving: _bookingSlotId == ground.slots[i].id,
-              onBook: () => _confirmBooking(
+              onBook: () => _requestBooking(
                 ground: ground,
                 slot: ground.slots[i],
                 dateKey: dateKey,
@@ -173,7 +173,7 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
     return DateTime(day.year, day.month, day.day, hour, minute);
   }
 
-  Future<void> _confirmBooking({
+  Future<void> _requestBooking({
     required Ground ground,
     required TimeSlot slot,
     required String dateKey,
@@ -190,11 +190,13 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Confirm booking'),
+        title: const Text('Send booking request'),
         content: Text(
           '${DateFormat('EEE, d MMM').format(_selectedDate)}\n'
           '${slot.start} - ${slot.end}\n\n'
-          'Total: ${PricingCalculator.formatPrice(price)}',
+          'Total: ${PricingCalculator.formatPrice(price)}\n\n'
+          'The futsal owner will review this request and approve or decline '
+          'it. You can track the status in your booking history.',
         ),
         actions: [
           TextButton(
@@ -203,7 +205,7 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Confirm'),
+            child: const Text('Send request'),
           ),
         ],
       ),
@@ -212,6 +214,9 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
 
     setState(() => _bookingSlotId = slot.id);
     try {
+      final groundName = ground.businessName.trim().isEmpty
+          ? ground.name
+          : ground.businessName.trim();
       await ref
           .read(bookingRepositoryProvider)
           .createBooking(
@@ -229,15 +234,18 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
               start: slot.start,
               end: slot.end,
               price: price,
-              status: Booking.statusConfirmed,
+              status: Booking.statusPending,
+              groundName: groundName,
+              userName: user.displayName,
+              userPhone: user.phoneNumber,
             ),
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Booked ${DateFormat('EEE, d MMM').format(_selectedDate)} '
-            '${slot.start}-${slot.end}',
+            'Request sent for ${DateFormat('EEE, d MMM').format(_selectedDate)} '
+            '${slot.start}-${slot.end}. Waiting for owner approval.',
           ),
         ),
       );
@@ -245,13 +253,15 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('That slot was just booked. Please choose another.'),
+          content: Text(
+            'That slot was just requested. Please choose another.',
+          ),
         ),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not complete booking: $error')),
+        SnackBar(content: Text('Could not send request: $error')),
       );
     } finally {
       if (mounted) setState(() => _bookingSlotId = null);
@@ -412,7 +422,7 @@ class _SlotCard extends StatelessWidget {
   const _SlotCard({
     required this.slot,
     required this.price,
-    required this.isBooked,
+    required this.bookingStatus,
     required this.isPast,
     required this.isSaving,
     required this.onBook,
@@ -420,21 +430,33 @@ class _SlotCard extends StatelessWidget {
 
   final TimeSlot slot;
   final double price;
-  final bool isBooked;
+  final String? bookingStatus;
   final bool isPast;
   final bool isSaving;
   final VoidCallback onBook;
 
   @override
   Widget build(BuildContext context) {
-    final unavailable = isBooked || isPast;
+    final isConfirmed = bookingStatus == Booking.statusConfirmed;
+    final isPending = bookingStatus == Booking.statusPending;
+    final unavailable = isConfirmed || isPending || isPast;
+    final showPending = isPending && !isPast;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isBooked ? AppColors.dangerTint : AppColors.surfaceBright,
+        color: isConfirmed
+            ? AppColors.dangerTint
+            : isPending
+            ? AppColors.warningTint
+            : AppColors.surfaceBright,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isBooked ? AppColors.danger.withAlpha(90) : AppColors.line,
+          color: isConfirmed
+              ? AppColors.danger.withAlpha(90)
+              : isPending
+              ? AppColors.warning.withAlpha(90)
+              : AppColors.line,
         ),
       ),
       child: Row(
@@ -443,14 +465,24 @@ class _SlotCard extends StatelessWidget {
             height: 42,
             width: 42,
             decoration: BoxDecoration(
-              color: isBooked
+              color: isConfirmed
                   ? AppColors.danger.withAlpha(25)
+                  : isPending
+                  ? AppColors.warning.withAlpha(25)
                   : AppColors.primaryLight,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
-              isBooked ? Icons.lock_clock : Icons.schedule,
-              color: isBooked ? AppColors.danger : AppColors.primary,
+              isConfirmed
+                  ? Icons.lock_clock
+                  : isPending
+                  ? Icons.hourglass_top_rounded
+                  : Icons.schedule,
+              color: isConfirmed
+                  ? AppColors.danger
+                  : isPending
+                  ? AppColors.warning
+                  : AppColors.primary,
               size: 21,
             ),
           ),
@@ -468,14 +500,18 @@ class _SlotCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  isBooked
+                  isConfirmed
                       ? 'Already booked'
+                      : showPending
+                      ? 'Awaiting owner approval'
                       : isPast
                       ? 'Time has passed'
                       : 'Price ${PricingCalculator.formatPrice(price)}',
                   style: TextStyle(
-                    color: isBooked
+                    color: isConfirmed
                         ? AppColors.danger
+                        : isPending
+                        ? AppColors.warning
                         : AppColors.textSecondary,
                     fontSize: 12,
                   ),
@@ -484,8 +520,10 @@ class _SlotCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (isBooked)
+          if (isConfirmed)
             const _StatusPill(label: 'Booked')
+          else if (showPending)
+            const _StatusPill(label: 'Requested')
           else if (isPast)
             const _StatusPill(label: 'Passed')
           else

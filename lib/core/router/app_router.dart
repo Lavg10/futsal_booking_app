@@ -13,6 +13,7 @@ import '../../features/owner/presentation/screens/ground_editor_screen.dart';
 import '../../features/owner/presentation/screens/owner_dashboard_screen.dart';
 import '../../features/owner/presentation/screens/owner_pending_screen.dart';
 import '../../features/user/presentation/screens/ground_booking_screen.dart';
+import '../../features/user/presentation/screens/user_bookings_screen.dart';
 import '../../features/user/presentation/screens/user_home_screen.dart';
 import 'app_routes.dart';
 
@@ -73,6 +74,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: AppRoutes.user, builder: (_, _) => const UserHomeScreen()),
+      GoRoute(
+        path: AppRoutes.userBookings,
+        builder: (_, _) => const UserBookingsScreen(),
+      ),
       GoRoute(
         path: AppRoutes.userGroundPath,
         builder: (_, state) => GroundBookingScreen(

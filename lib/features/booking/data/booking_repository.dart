@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../auth/providers/auth_providers.dart';
 import '../domain/booking.dart';
 
 class SlotUnavailableException implements Exception {
@@ -50,15 +51,66 @@ class BookingRepository {
     });
   }
 
+  Stream<List<Booking>> watchOwnerBookings(String ownerId) {
+    return _bookings.where('ownerId', isEqualTo: ownerId).snapshots().map((
+      snapshot,
+    ) {
+      final bookings = snapshot.docs.map(Booking.fromFirestore).toList();
+      bookings.sort(_newestFirst);
+      return bookings;
+    });
+  }
+
+  Stream<List<Booking>> watchUserBookings(String userId) {
+    return _bookings.where('userId', isEqualTo: userId).snapshots().map((
+      snapshot,
+    ) {
+      final bookings = snapshot.docs.map(Booking.fromFirestore).toList();
+      bookings.sort(_newestFirst);
+      return bookings;
+    });
+  }
+
   Future<void> createBooking(Booking booking) async {
     final reference = _bookings.doc(booking.id);
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(reference);
       if (snapshot.exists) {
-        throw const SlotUnavailableException();
+        final status = snapshot.data()?['status'] as String?;
+        final reusable =
+            status == Booking.statusRejected ||
+            status == Booking.statusCancelled;
+        if (!reusable) {
+          throw const SlotUnavailableException();
+        }
       }
       transaction.set(reference, booking.toMap());
     });
+  }
+
+  Future<void> approveBooking(String bookingId) {
+    return _reviewBooking(bookingId, Booking.statusConfirmed);
+  }
+
+  Future<void> rejectBooking(String bookingId) {
+    return _reviewBooking(bookingId, Booking.statusRejected);
+  }
+
+  Future<void> _reviewBooking(String bookingId, String status) {
+    return _bookings.doc(bookingId).update({
+      'status': status,
+      'reviewedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  static int _newestFirst(Booking a, Booking b) {
+    final byCreated = (b.createdAt ?? DateTime(0)).compareTo(
+      a.createdAt ?? DateTime(0),
+    );
+    if (byCreated != 0) return byCreated;
+    final byDate = b.date.compareTo(a.date);
+    if (byDate != 0) return byDate;
+    return b.start.compareTo(a.start);
   }
 }
 
@@ -70,3 +122,15 @@ final groundBookingsProvider =
     StreamProvider.family<List<Booking>, BookingQuery>((ref, query) {
       return ref.watch(bookingRepositoryProvider).watchBookings(query);
     });
+
+final ownerBookingsProvider = StreamProvider<List<Booking>>((ref) {
+  final ownerId = ref.watch(currentUserProvider)?.uid;
+  if (ownerId == null) return Stream.value(const <Booking>[]);
+  return ref.watch(bookingRepositoryProvider).watchOwnerBookings(ownerId);
+});
+
+final userBookingsProvider = StreamProvider<List<Booking>>((ref) {
+  final userId = ref.watch(currentUserProvider)?.uid;
+  if (userId == null) return Stream.value(const <Booking>[]);
+  return ref.watch(bookingRepositoryProvider).watchUserBookings(userId);
+});

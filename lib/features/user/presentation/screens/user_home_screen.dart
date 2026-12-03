@@ -38,6 +38,7 @@ class UserHomeScreen extends ConsumerWidget {
             children: [
               _Header(
                 name: firstName?.isEmpty ?? true ? 'player' : firstName!,
+                onHistory: () => context.push(AppRoutes.userBookings),
                 onSignOut: () => ref.read(authRepositoryProvider).signOut(),
               ),
               const SizedBox(height: 18),
@@ -101,9 +102,14 @@ class UserHomeScreen extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.name, required this.onSignOut});
+  const _Header({
+    required this.name,
+    required this.onHistory,
+    required this.onSignOut,
+  });
 
   final String name;
+  final VoidCallback onHistory;
   final VoidCallback onSignOut;
 
   @override
@@ -136,6 +142,11 @@ class _Header extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        IconButton(
+          onPressed: onHistory,
+          icon: const Icon(Icons.event_note_outlined),
+          tooltip: 'My bookings',
         ),
         IconButton(
           onPressed: onSignOut,

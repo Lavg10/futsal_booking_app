@@ -75,13 +75,30 @@ service cloud.firestore {
     }
 
     match /bookings/{bookingId} {
+      function matchesSlot(data) {
+        return bookingId == data.groundId + '_' + data.date + '_' + data.slotId;
+      }
+
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'confirmed'
-        && bookingId == request.resource.data.groundId + '_' + request.resource.data.date + '_' + request.resource.data.slotId
+        && request.resource.data.status == 'pending'
+        && matchesSlot(request.resource.data)
         && get(/databases/$(database)/documents/grounds/$(request.resource.data.groundId)).data.isActive == true;
-      allow update, delete: if false;
+      allow update: if signedIn() && (
+        (resource.data.ownerId == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['confirmed', 'rejected']
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.groundId == resource.data.groundId
+          && request.resource.data.date == resource.data.date
+          && request.resource.data.slotId == resource.data.slotId)
+        || (resource.data.status in ['rejected', 'cancelled']
+          && request.resource.data.status == 'pending'
+          && request.resource.data.userId == request.auth.uid
+          && matchesSlot(request.resource.data))
+      );
+      allow delete: if false;
     }
   }
 }

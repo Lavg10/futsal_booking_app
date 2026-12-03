@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -8,8 +9,11 @@ import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/async_state_view.dart';
 import '../../../auth/providers/auth_providers.dart';
+import '../../../booking/data/booking_repository.dart';
+import '../../../booking/domain/booking.dart';
 import '../../data/ground_repository.dart';
 import '../../domain/ground.dart';
+import '../../domain/pricing_calculator.dart';
 import '../../providers/owner_providers.dart';
 
 class OwnerDashboardScreen extends ConsumerStatefulWidget {
@@ -942,85 +946,965 @@ class _FilteredEmpty extends StatelessWidget {
   }
 }
 
-class _BookingsTab extends StatelessWidget {
-  const _BookingsTab();
+DateTime _slotStartOn(DateTime day, String time) {
+  final parts = time.split(':');
+  final hour = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 0 : 0;
+  final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+  return DateTime(day.year, day.month, day.day, hour, minute);
+}
+
+class _AvailabilityOverview extends StatelessWidget {
+  const _AvailabilityOverview({
+    required this.total,
+    required this.available,
+    required this.requested,
+    required this.approved,
+    required this.dateLabel,
+  });
+
+  final int total;
+  final int available;
+  final int requested;
+  final int approved;
+  final String dateLabel;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+    final ratio = total == 0 ? 0.0 : available / total;
+    final percent = (ratio * 100).round();
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceBright,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Reservations', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 2),
-          const Text(
-            'Track bookings and revenue from your venues.',
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 20),
           Row(
             children: [
-              const Expanded(
-                child: _MetricCard(
-                  icon: Icons.today_outlined,
-                  label: 'Today',
-                  value: '0',
-                  tint: AppColors.primary,
-                  tone: AppColors.primaryLight,
+              Container(
+                height: 46,
+                width: 46,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.event_available_outlined,
+                  color: AppColors.primary,
+                  size: 23,
                 ),
               ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: _MetricCard(
-                  icon: Icons.event_available_outlined,
-                  label: 'Upcoming',
-                  value: '0',
-                  tint: AppColors.info,
-                  tone: AppColors.infoTint,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Today's availability",
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$available of $total slots open · $dateLabel',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: _MetricCard(
-                  icon: Icons.done_all_rounded,
-                  label: 'Completed',
-                  value: '0',
-                  tint: AppColors.success,
-                  tone: AppColors.successTint,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$percent%',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          const _BookingsEmptyCard(),
-          const SizedBox(height: 24),
-          const _SectionHeader(title: 'What you will see'),
-          const SizedBox(height: 10),
-          const Card(
-            child: Column(
-              children: [
-                _FeatureRow(
-                  icon: Icons.event_available_outlined,
-                  title: 'Bookings timeline',
-                  subtitle: 'Upcoming, ongoing and completed reservations',
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 8,
+              backgroundColor: AppColors.surface,
+              valueColor: const AlwaysStoppedAnimation(AppColors.primary),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _OwnerAvailabilityStat(
+                  color: AppColors.primary,
+                  label: 'Available',
+                  value: available,
                 ),
-                Divider(height: 1),
-                _FeatureRow(
-                  icon: Icons.payments_outlined,
-                  title: 'Payment status',
-                  subtitle: 'Paid, pending and cancelled amounts',
+              ),
+              Container(height: 30, width: 1, color: AppColors.line),
+              Expanded(
+                child: _OwnerAvailabilityStat(
+                  color: AppColors.warning,
+                  label: 'Requested',
+                  value: requested,
                 ),
-                Divider(height: 1),
-                _FeatureRow(
-                  icon: Icons.person_outline,
-                  title: 'Player details',
-                  subtitle: 'Name and contact for each booking',
+              ),
+              Container(height: 30, width: 1, color: AppColors.line),
+              Expanded(
+                child: _OwnerAvailabilityStat(
+                  color: AppColors.success,
+                  label: 'Approved',
+                  value: approved,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OwnerAvailabilityStat extends StatelessWidget {
+  const _OwnerAvailabilityStat({
+    required this.color,
+    required this.label,
+    required this.value,
+  });
+
+  final Color color;
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              height: 7,
+              width: 7,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              '$value',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BookingsTab extends ConsumerStatefulWidget {
+  const _BookingsTab();
+
+  @override
+  ConsumerState<_BookingsTab> createState() => _BookingsTabState();
+}
+
+class _BookingsTabState extends ConsumerState<_BookingsTab> {
+  final Set<String> _processing = {};
+  String? _selectedGroundId;
+  DateTime _selectedDate = DateUtils.dateOnly(DateTime.now());
+
+  Future<void> _review(Booking booking, {required bool approve}) async {
+    setState(() => _processing.add(booking.id));
+    try {
+      final repository = ref.read(bookingRepositoryProvider);
+      if (approve) {
+        await repository.approveBooking(booking.id);
+      } else {
+        await repository.rejectBooking(booking.id);
+      }
+      if (!mounted) return;
+      final player = booking.userName.trim().isEmpty
+          ? 'the player'
+          : booking.userName.trim();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            approve
+                ? 'Booking approved for $player.'
+                : 'Booking request declined.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update booking: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _processing.remove(booking.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bookingsAsync = ref.watch(ownerBookingsProvider);
+
+    return SafeArea(
+      child: AsyncStateView<List<Booking>>(
+        value: bookingsAsync,
+        onRetry: () => ref.invalidate(ownerBookingsProvider),
+        builder: (bookings) {
+          final pending = bookings.where((b) => b.isPending).toList();
+          final confirmed = bookings.where((b) => b.isConfirmed).toList();
+          final history = bookings
+              .where((b) => b.isRejected || b.isCancelled)
+              .toList();
+
+          final grounds = ref.watch(myGroundsProvider).value ?? const <Ground>[];
+          final now = DateTime.now();
+          final todayKey = DateFormat('yyyy-MM-dd').format(now);
+          final selectedDateKey = DateFormat(
+            'yyyy-MM-dd',
+          ).format(_selectedDate);
+          final days = List.generate(
+            7,
+            (index) => DateUtils.dateOnly(now.add(Duration(days: index))),
+          );
+          final bookedSlots = <String, String>{
+            for (final booking in bookings)
+              if (booking.date == todayKey && booking.isActive)
+                '${booking.groundId}|${booking.slotId}': booking.status,
+          };
+          var totalSlots = 0;
+          var availableSlots = 0;
+          var approvedSlots = 0;
+          var requestedSlots = 0;
+          for (final ground in grounds) {
+            for (final slot in ground.slots) {
+              totalSlots++;
+              final status = bookedSlots['${ground.id}|${slot.id}'];
+              if (status == Booking.statusConfirmed) {
+                approvedSlots++;
+              } else if (status == Booking.statusPending) {
+                requestedSlots++;
+              } else if (!_slotStartOn(now, slot.start).isBefore(now)) {
+                availableSlots++;
+              }
+            }
+          }
+
+          final groundNames = {
+            for (final ground in grounds) ground.id: ground.name,
+          };
+          final grouped = <String, List<Booking>>{};
+          for (final booking in bookings) {
+            grouped.putIfAbsent(booking.groundId, () => []).add(booking);
+          }
+          int statusRank(Booking booking) =>
+              booking.isPending ? 0 : (booking.isConfirmed ? 1 : 2);
+          for (final list in grouped.values) {
+            list.sort((a, b) {
+              final rank = statusRank(a).compareTo(statusRank(b));
+              if (rank != 0) return rank;
+              final byDate = a.date.compareTo(b.date);
+              if (byDate != 0) return byDate;
+              return a.start.compareTo(b.start);
+            });
+          }
+          final orderedGroundIds = <String>[
+            for (final ground in grounds) ground.id,
+            for (final id in grouped.keys)
+              if (!grounds.any((ground) => ground.id == id)) id,
+          ];
+          String groundNameFor(String groundId) {
+            final groundBookings = grouped[groundId] ?? const <Booking>[];
+            return groundNames[groundId] ??
+                (groundBookings.isNotEmpty &&
+                        groundBookings.first.groundName.trim().isNotEmpty
+                    ? groundBookings.first.groundName
+                    : 'Ground');
+          }
+
+          final selectedGroundId =
+              _selectedGroundId != null &&
+                  orderedGroundIds.contains(_selectedGroundId)
+              ? _selectedGroundId
+              : (orderedGroundIds.isNotEmpty ? orderedGroundIds.first : null);
+          final selectedGroundBookings = selectedGroundId == null
+              ? const <Booking>[]
+              : (grouped[selectedGroundId] ?? const <Booking>[]);
+
+          Ground? selectedGround;
+          for (final ground in grounds) {
+            if (ground.id == selectedGroundId) {
+              selectedGround = ground;
+              break;
+            }
+          }
+          final daySlotStatus = <String, String>{
+            for (final booking in selectedGroundBookings)
+              if (booking.date == selectedDateKey && booking.isActive)
+                booking.slotId: booking.status,
+          };
+          final selectedDayBookings = selectedGroundBookings
+              .where((booking) => booking.date == selectedDateKey)
+              .toList();
+          final pendingByDate = <String, int>{};
+          final bookedByDate = <String, int>{};
+          for (final booking in selectedGroundBookings) {
+            if (booking.isPending) {
+              pendingByDate.update(
+                booking.date,
+                (value) => value + 1,
+                ifAbsent: () => 1,
+              );
+            } else if (booking.isConfirmed) {
+              bookedByDate.update(
+                booking.date,
+                (value) => value + 1,
+                ifAbsent: () => 1,
+              );
+            }
+          }
+          final dateChips = <Widget>[
+            for (final day in days)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _OwnerDateChip(
+                  day: day,
+                  selected: DateUtils.isSameDay(day, _selectedDate),
+                  pending:
+                      pendingByDate[DateFormat('yyyy-MM-dd').format(day)] ?? 0,
+                  booked:
+                      bookedByDate[DateFormat('yyyy-MM-dd').format(day)] ?? 0,
+                  onTap: () => setState(() => _selectedDate = day),
+                ),
+              ),
+          ];
+
+          final groundTabs = <Widget>[
+            for (final groundId in orderedGroundIds)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _GroundTab(
+                  label: groundNameFor(groundId),
+                  pending: (grouped[groundId] ?? const <Booking>[])
+                      .where((b) => b.isPending)
+                      .length,
+                  selected: groundId == selectedGroundId,
+                  onTap: () => setState(() => _selectedGroundId = groundId),
+                ),
+              ),
+          ];
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            children: [
+              Text(
+                'Reservations',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'Approve booking requests and keep track of your venue.',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricCard(
+                      icon: Icons.hourglass_top_rounded,
+                      label: 'Requests',
+                      value: '${pending.length}',
+                      tint: AppColors.warning,
+                      tone: AppColors.warningTint,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MetricCard(
+                      icon: Icons.event_available_outlined,
+                      label: 'Confirmed',
+                      value: '${confirmed.length}',
+                      tint: AppColors.success,
+                      tone: AppColors.successTint,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MetricCard(
+                      icon: Icons.history,
+                      label: 'History',
+                      value: '${history.length}',
+                      tint: AppColors.info,
+                      tone: AppColors.infoTint,
+                    ),
+                  ),
+                ],
+              ),
+              if (totalSlots > 0) ...[
+                const SizedBox(height: 14),
+                _AvailabilityOverview(
+                  total: totalSlots,
+                  available: availableSlots,
+                  requested: requestedSlots,
+                  approved: approvedSlots,
+                  dateLabel: DateFormat('EEE, d MMM').format(now),
                 ),
               ],
+              const SizedBox(height: 22),
+              if (orderedGroundIds.isEmpty)
+                const _BookingsEmptyCard()
+              else ...[
+                SizedBox(
+                  height: 40,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: groundTabs,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (selectedGroundId != null) ...[
+                  _GroundBookingHeader(
+                    name: groundNameFor(selectedGroundId),
+                    requests: selectedDayBookings
+                        .where((b) => b.isPending)
+                        .length,
+                    confirmed: selectedDayBookings
+                        .where((b) => b.isConfirmed)
+                        .length,
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 84,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: dateChips,
+                    ),
+                  ),
+                  if (selectedGround != null) ...[
+                    const SizedBox(height: 14),
+                    _DaySlotBoard(
+                      ground: selectedGround,
+                      statusBySlot: daySlotStatus,
+                      date: _selectedDate,
+                      now: now,
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  if (selectedDayBookings.isEmpty)
+                    const _BookingSectionEmpty(
+                      message: 'No bookings on this day.',
+                    )
+                  else
+                    for (final booking in selectedDayBookings)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: booking.isPending
+                            ? _OwnerBookingCard(
+                                booking: booking,
+                                processing: _processing.contains(booking.id),
+                                onApprove: () =>
+                                    _review(booking, approve: true),
+                                onReject: () =>
+                                    _review(booking, approve: false),
+                              )
+                            : _OwnerBookingCard(booking: booking),
+                      ),
+                ],
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+
+class _OwnerDateChip extends StatelessWidget {
+  const _OwnerDateChip({
+    required this.day,
+    required this.selected,
+    required this.pending,
+    required this.booked,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final bool selected;
+  final int pending;
+  final int booked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateUtils.isSameDay(day, DateTime.now());
+    final showStats = pending > 0 || booked > 0;
+    return Material(
+      color: selected ? AppColors.primary : AppColors.surfaceBright,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          width: 76,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.line,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                today ? 'Today' : DateFormat('EEE').format(day),
+                style: TextStyle(
+                  color: selected ? Colors.white : AppColors.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                DateFormat('d').format(day),
+                style: TextStyle(
+                  color: selected ? Colors.white : AppColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 3),
+              SizedBox(
+                height: 12,
+                child: showStats
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (pending > 0)
+                            _DateChipStat(
+                              value: pending,
+                              color: selected
+                                  ? Colors.white
+                                  : AppColors.warning,
+                            ),
+                          if (pending > 0 && booked > 0)
+                            const SizedBox(width: 6),
+                          if (booked > 0)
+                            _DateChipStat(
+                              value: booked,
+                              color: selected
+                                  ? Colors.white
+                                  : AppColors.success,
+                            ),
+                        ],
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DateChipStat extends StatelessWidget {
+  const _DateChipStat({required this.value, required this.color});
+
+  final int value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          height: 5,
+          width: 5,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 3),
+        Text(
+          '$value',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DaySlotBoard extends StatelessWidget {
+  const _DaySlotBoard({
+    required this.ground,
+    required this.statusBySlot,
+    required this.date,
+    required this.now,
+  });
+
+  final Ground ground;
+  final Map<String, String> statusBySlot;
+  final DateTime date;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final isToday = DateUtils.isSameDay(date, now);
+    var booked = 0;
+    var requested = 0;
+    var open = 0;
+    for (final slot in ground.slots) {
+      final status = statusBySlot[slot.id];
+      if (status == Booking.statusConfirmed) {
+        booked++;
+      } else if (status == Booking.statusPending) {
+        requested++;
+      } else if (!(isToday && _slotStartOn(date, slot.start).isBefore(now))) {
+        open++;
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceBright,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.schedule, size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  DateFormat('EEE, d MMM').format(date),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Text(
+                '$booked booked',
+                style: const TextStyle(
+                  color: AppColors.success,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final slot in ground.slots)
+                _SlotChip(
+                  slot: slot,
+                  status: statusBySlot[slot.id],
+                  isPast:
+                      isToday && _slotStartOn(date, slot.start).isBefore(now),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _SlotLegendDot(color: AppColors.primary, label: 'Open $open'),
+              _SlotLegendDot(
+                color: AppColors.warning,
+                label: 'Requested $requested',
+              ),
+              _SlotLegendDot(
+                color: AppColors.success,
+                label: 'Booked $booked',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SlotChip extends StatelessWidget {
+  const _SlotChip({
+    required this.slot,
+    required this.status,
+    required this.isPast,
+  });
+
+  final TimeSlot slot;
+  final String? status;
+  final bool isPast;
+
+  @override
+  Widget build(BuildContext context) {
+    late final Color background;
+    late final Color foreground;
+    late final String label;
+
+    if (status == Booking.statusConfirmed) {
+      background = AppColors.successTint;
+      foreground = AppColors.success;
+      label = 'Booked';
+    } else if (status == Booking.statusPending) {
+      background = AppColors.warningTint;
+      foreground = AppColors.warning;
+      label = 'Requested';
+    } else if (isPast) {
+      background = AppColors.surface;
+      foreground = AppColors.textSecondary;
+      label = 'Passed';
+    } else {
+      background = AppColors.primaryLight;
+      foreground = AppColors.primary;
+      label = 'Open';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${slot.start} – ${slot.end}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: foreground,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SlotLegendDot extends StatelessWidget {
+  const _SlotLegendDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          height: 7,
+          width: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GroundTab extends StatelessWidget {
+  const _GroundTab({
+    required this.label,
+    required this.pending,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int pending;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.surfaceBright,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.line,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: selected ? Colors.white : AppColors.textSecondary,
+                ),
+              ),
+              if (pending > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? Colors.white24 : AppColors.warningTint,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$pending',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                      color: selected ? Colors.white : AppColors.warning,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroundBookingHeader extends StatelessWidget {
+  const _GroundBookingHeader({
+    required this.name,
+    required this.requests,
+    required this.confirmed,
+  });
+
+  final String name;
+  final int requests;
+  final int confirmed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          height: 36,
+          width: 36,
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: const Icon(
+            Icons.sports_soccer,
+            size: 18,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                '$requests request${requests == 1 ? '' : 's'} · '
+                '$confirmed confirmed',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (requests > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.warningTint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '$requests',
+              style: const TextStyle(
+                color: AppColors.warning,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1060,8 +1944,9 @@ class _BookingsEmptyCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Once players start booking your grounds, their reservations '
-            'and payment status will show up here.',
+            'When players request a slot, the request will appear here so you '
+            'can approve or decline it. Confirmed and past decisions are kept '
+            'in your history.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
           ),
@@ -1071,36 +1956,235 @@ class _BookingsEmptyCard extends StatelessWidget {
   }
 }
 
-class _FeatureRow extends StatelessWidget {
-  const _FeatureRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
+class _BookingSectionEmpty extends StatelessWidget {
+  const _BookingSectionEmpty({required this.message});
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Container(
-        height: 40,
-        width: 40,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, size: 20, color: AppColors.primary),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
       ),
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+      child: Text(
+        message,
+        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
       ),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12.5)),
     );
+  }
+}
+
+class _OwnerBookingCard extends StatelessWidget {
+  const _OwnerBookingCard({
+    required this.booking,
+    this.onApprove,
+    this.onReject,
+    this.processing = false,
+  });
+
+  final Booking booking;
+  final VoidCallback? onApprove;
+  final VoidCallback? onReject;
+  final bool processing;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = _OwnerBookingStatusStyle.of(booking.status);
+    final title = booking.groundName.trim().isEmpty
+        ? 'Futsal ground'
+        : booking.groundName.trim();
+    final player = booking.userName.trim().isEmpty
+        ? 'Player'
+        : booking.userName.trim();
+    final hasActions = onApprove != null && onReject != null;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceBright,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                height: 40,
+                width: 40,
+                decoration: BoxDecoration(
+                  color: style.tone,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(style.icon, size: 20, color: style.tint),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: style.tone,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  style.label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: style.tint,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _OwnerBookingInfo(
+            icon: Icons.event_outlined,
+            text: _formatDay(booking.date),
+          ),
+          const SizedBox(height: 6),
+          _OwnerBookingInfo(
+            icon: Icons.schedule,
+            text: '${booking.start} - ${booking.end}',
+          ),
+          const SizedBox(height: 6),
+          _OwnerBookingInfo(
+            icon: Icons.currency_exchange,
+            text: PricingCalculator.formatPrice(booking.price),
+          ),
+          const SizedBox(height: 6),
+          _OwnerBookingInfo(
+            icon: Icons.person_outline,
+            text: booking.userPhone.trim().isEmpty
+                ? player
+                : '$player • ${booking.userPhone.trim()}',
+          ),
+          if (hasActions) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Decline',
+                    variant: AppButtonVariant.outlined,
+                    onPressed: processing ? null : onReject,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppButton(
+                    label: 'Approve',
+                    icon: Icons.check_rounded,
+                    loading: processing,
+                    onPressed: onApprove,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _formatDay(String value) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return value;
+    return DateFormat('EEE, d MMM yyyy').format(parsed);
+  }
+}
+
+class _OwnerBookingInfo extends StatelessWidget {
+  const _OwnerBookingInfo({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: AppColors.textSecondary),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OwnerBookingStatusStyle {
+  const _OwnerBookingStatusStyle({
+    required this.label,
+    required this.icon,
+    required this.tint,
+    required this.tone,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color tint;
+  final Color tone;
+
+  static _OwnerBookingStatusStyle of(String status) {
+    switch (status) {
+      case Booking.statusConfirmed:
+        return const _OwnerBookingStatusStyle(
+          label: 'Confirmed',
+          icon: Icons.check_circle_outline,
+          tint: AppColors.success,
+          tone: AppColors.successTint,
+        );
+      case Booking.statusRejected:
+        return const _OwnerBookingStatusStyle(
+          label: 'Declined',
+          icon: Icons.cancel_outlined,
+          tint: AppColors.danger,
+          tone: AppColors.dangerTint,
+        );
+      case Booking.statusCancelled:
+        return const _OwnerBookingStatusStyle(
+          label: 'Cancelled',
+          icon: Icons.remove_circle_outline,
+          tint: AppColors.textSecondary,
+          tone: AppColors.surface,
+        );
+      default:
+        return const _OwnerBookingStatusStyle(
+          label: 'Pending',
+          icon: Icons.hourglass_top_rounded,
+          tint: AppColors.warning,
+          tone: AppColors.warningTint,
+        );
+    }
   }
 }
 
