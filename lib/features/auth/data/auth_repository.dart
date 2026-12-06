@@ -85,6 +85,7 @@ class AuthRepository {
     required String name,
     required String email,
     required String password,
+    String phoneNumber = '',
     double? latitude,
     double? longitude,
   }) async {
@@ -104,6 +105,7 @@ class AuthRepository {
           displayName: name.trim(),
           role: AppRole.user,
           approvalStatus: ApprovalStatus.none,
+          phoneNumber: phoneNumber.trim(),
           latitude: latitude,
           longitude: longitude,
           createdAt: DateTime.now(),

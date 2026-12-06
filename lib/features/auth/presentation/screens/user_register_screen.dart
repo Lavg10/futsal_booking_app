@@ -24,6 +24,7 @@ class _UserRegisterScreenState extends ConsumerState<UserRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _latitudeController = TextEditingController();
   final _longitudeController = TextEditingController();
@@ -33,6 +34,7 @@ class _UserRegisterScreenState extends ConsumerState<UserRegisterScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
@@ -49,6 +51,7 @@ class _UserRegisterScreenState extends ConsumerState<UserRegisterScreen> {
             name: _nameController.text,
             email: _emailController.text,
             password: _passwordController.text,
+            phoneNumber: _phoneController.text,
             latitude: double.tryParse(_latitudeController.text),
             longitude: double.tryParse(_longitudeController.text),
           );
@@ -105,6 +108,13 @@ class _UserRegisterScreenState extends ConsumerState<UserRegisterScreen> {
                 prefixIcon: Icons.alternate_email,
                 keyboardType: TextInputType.emailAddress,
                 validator: Validators.email,
+              ),
+              AppTextField(
+                controller: _phoneController,
+                label: 'Phone number',
+                prefixIcon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                validator: Validators.phone,
               ),
               AppTextField(
                 controller: _passwordController,

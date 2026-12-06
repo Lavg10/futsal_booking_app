@@ -19,6 +19,13 @@ class Validators {
     return null;
   }
 
+  static String? phone(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Phone number is required';
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length < 7) return 'Enter a valid phone number';
+    return null;
+  }
+
   static String? latitude(String? value) {
     final parsed = double.tryParse(value?.trim() ?? '');
     if (parsed == null) return 'Enter a valid latitude';

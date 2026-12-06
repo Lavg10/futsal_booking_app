@@ -15,6 +15,9 @@ class Booking {
     this.groundName = '',
     this.userName = '',
     this.userPhone = '',
+    this.userLatitude,
+    this.userLongitude,
+    this.userLocationName = '',
     this.createdAt,
     this.reviewedAt,
   });
@@ -37,6 +40,9 @@ class Booking {
   final String groundName;
   final String userName;
   final String userPhone;
+  final double? userLatitude;
+  final double? userLongitude;
+  final String userLocationName;
   final DateTime? createdAt;
   final DateTime? reviewedAt;
 
@@ -49,6 +55,20 @@ class Booking {
   bool get isCancelled => status == statusCancelled;
 
   bool get isActive => isPending || isConfirmed;
+
+  bool get hasLocation =>
+      userLocationName.trim().isNotEmpty ||
+      (userLatitude != null && userLongitude != null);
+
+  String get locationLabel {
+    if (userLocationName.trim().isNotEmpty) return userLocationName.trim();
+    final lat = userLatitude;
+    final lng = userLongitude;
+    if (lat != null && lng != null) {
+      return '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+    }
+    return '';
+  }
 
   String get groundDate => '$groundId|$date';
 
@@ -76,6 +96,9 @@ class Booking {
       groundName: data['groundName'] as String? ?? '',
       userName: data['userName'] as String? ?? '',
       userPhone: data['userPhone'] as String? ?? '',
+      userLatitude: (data['userLatitude'] as num?)?.toDouble(),
+      userLongitude: (data['userLongitude'] as num?)?.toDouble(),
+      userLocationName: data['userLocationName'] as String? ?? '',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       reviewedAt: (data['reviewedAt'] as Timestamp?)?.toDate(),
     );
@@ -95,6 +118,9 @@ class Booking {
     'groundName': groundName,
     'userName': userName,
     'userPhone': userPhone,
+    'userLatitude': userLatitude,
+    'userLongitude': userLongitude,
+    'userLocationName': userLocationName,
     'createdAt': FieldValue.serverTimestamp(),
   };
 }

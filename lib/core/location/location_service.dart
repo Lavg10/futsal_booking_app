@@ -132,6 +132,10 @@ class LocationService {
     );
   }
 
+  Future<String?> placeNameFor(double latitude, double longitude) {
+    return _placeNameFor(latitude, longitude);
+  }
+
   Future<String?> _placeNameFor(double latitude, double longitude) async {
     try {
       final geocoding = Geocoding();

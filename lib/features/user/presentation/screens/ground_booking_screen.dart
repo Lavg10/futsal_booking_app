@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/location/location_providers.dart';
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../auth/providers/auth_providers.dart';
@@ -29,6 +32,19 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
   void initState() {
     super.initState();
     _selectedDate = DateUtils.dateOnly(DateTime.now());
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      helpText: 'Select booking date',
+    );
+    if (picked == null) return;
+    setState(() => _selectedDate = DateUtils.dateOnly(picked));
   }
 
   @override
@@ -71,17 +87,33 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
       }
     }
     final now = DateTime.now();
-    final days = List.generate(
-      7,
-      (index) => DateUtils.dateOnly(DateTime.now().add(Duration(days: index))),
-    );
+    final today = DateUtils.dateOnly(now);
+    final days = List.generate(7, (index) => today.add(Duration(days: index)));
+    if (!days.any((day) => DateUtils.isSameDay(day, _selectedDate))) {
+      days.add(DateUtils.dateOnly(_selectedDate));
+      days.sort((a, b) => a.compareTo(b));
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
         _GroundHeader(ground: ground),
         const SizedBox(height: 22),
-        Text('Choose a date', style: Theme.of(context).textTheme.titleMedium),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Choose a date',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _pickDate,
+              icon: const Icon(Icons.calendar_month, size: 18),
+              label: Text(DateFormat('EEE, d MMM').format(_selectedDate)),
+            ),
+          ],
+        ),
         const SizedBox(height: 10),
         SizedBox(
           height: 76,
@@ -214,6 +246,16 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
 
     setState(() => _bookingSlotId = slot.id);
     try {
+      String locationName = '';
+      if (user.latitude != null && user.longitude != null) {
+        locationName =
+            await ref
+                .read(locationServiceProvider)
+                .placeNameFor(user.latitude!, user.longitude!) ??
+            '';
+      }
+      if (!mounted) return;
+
       final groundName = ground.businessName.trim().isEmpty
           ? ground.name
           : ground.businessName.trim();
@@ -238,6 +280,9 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
               groundName: groundName,
               userName: user.displayName,
               userPhone: user.phoneNumber,
+              userLatitude: user.latitude,
+              userLongitude: user.longitude,
+              userLocationName: locationName,
             ),
           );
       if (!mounted) return;
@@ -249,6 +294,7 @@ class _GroundBookingScreenState extends ConsumerState<GroundBookingScreen> {
           ),
         ),
       );
+      context.push(AppRoutes.userBookings);
     } on SlotUnavailableException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

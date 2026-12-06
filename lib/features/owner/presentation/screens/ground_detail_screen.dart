@@ -65,7 +65,20 @@ class _GroundDetailViewState extends State<_GroundDetailView> {
   @override
   void initState() {
     super.initState();
-    _selectedDay = _weekDays()[DateTime.now().weekday - 1];
+    _selectedDay = DateUtils.dateOnly(DateTime.now());
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDay.isBefore(today) ? today : _selectedDay,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      helpText: 'Select booking date',
+    );
+    if (picked == null) return;
+    setState(() => _selectedDay = DateUtils.dateOnly(picked));
   }
 
   Ground get _ground => widget.ground;
@@ -77,13 +90,12 @@ class _GroundDetailViewState extends State<_GroundDetailView> {
     return '${_slots.first.start} – ${_slots.last.end}';
   }
 
-  static List<DateTime> _weekDays() {
-    final now = DateTime.now();
+  List<DateTime> _weekDays() {
     final monday = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(Duration(days: now.weekday - DateTime.monday));
+      _selectedDay.year,
+      _selectedDay.month,
+      _selectedDay.day,
+    ).subtract(Duration(days: _selectedDay.weekday - DateTime.monday));
     return List.generate(7, (index) => monday.add(Duration(days: index)));
   }
 
@@ -250,6 +262,14 @@ class _GroundDetailViewState extends State<_GroundDetailView> {
                 icon: Icons.timelapse_outlined,
                 subtitle:
                     'Prices for ${DateFormat('EEEE').format(_selectedDay)}',
+                trailing: IconButton(
+                  onPressed: _pickDate,
+                  icon: const Icon(
+                    Icons.calendar_month,
+                    color: AppColors.primary,
+                  ),
+                  tooltip: 'Pick a date',
+                ),
                 children: [
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,

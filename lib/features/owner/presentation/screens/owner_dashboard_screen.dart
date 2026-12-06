@@ -1143,6 +1143,19 @@ class _BookingsTabState extends ConsumerState<_BookingsTab> {
   String? _selectedGroundId;
   DateTime _selectedDate = DateUtils.dateOnly(DateTime.now());
 
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: today.subtract(const Duration(days: 365)),
+      lastDate: today.add(const Duration(days: 365)),
+      helpText: 'Select booking date',
+    );
+    if (picked == null) return;
+    setState(() => _selectedDate = DateUtils.dateOnly(picked));
+  }
+
   Future<void> _review(Booking booking, {required bool approve}) async {
     setState(() => _processing.add(booking.id));
     try {
@@ -1192,14 +1205,19 @@ class _BookingsTabState extends ConsumerState<_BookingsTab> {
 
           final grounds = ref.watch(myGroundsProvider).value ?? const <Ground>[];
           final now = DateTime.now();
+          final today = DateUtils.dateOnly(now);
           final todayKey = DateFormat('yyyy-MM-dd').format(now);
           final selectedDateKey = DateFormat(
             'yyyy-MM-dd',
           ).format(_selectedDate);
           final days = List.generate(
             7,
-            (index) => DateUtils.dateOnly(now.add(Duration(days: index))),
+            (index) => today.add(Duration(days: index)),
           );
+          if (!days.any((day) => DateUtils.isSameDay(day, _selectedDate))) {
+            days.add(DateUtils.dateOnly(_selectedDate));
+            days.sort((a, b) => a.compareTo(b));
+          }
           final bookedSlots = <String, String>{
             for (final booking in bookings)
               if (booking.date == todayKey && booking.isActive)
@@ -1297,6 +1315,10 @@ class _BookingsTabState extends ConsumerState<_BookingsTab> {
             }
           }
           final dateChips = <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _OwnerCalendarButton(date: _selectedDate, onTap: _pickDate),
+            ),
             for (final day in days)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -1452,6 +1474,52 @@ class _BookingsTabState extends ConsumerState<_BookingsTab> {
   }
 }
 
+
+class _OwnerCalendarButton extends StatelessWidget {
+  const _OwnerCalendarButton({required this.date, required this.onTap});
+
+  final DateTime date;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceBright,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          width: 76,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.calendar_month,
+                size: 20,
+                color: AppColors.primary,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                DateFormat('d MMM').format(date),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _OwnerDateChip extends StatelessWidget {
   const _OwnerDateChip({
@@ -2079,6 +2147,13 @@ class _OwnerBookingCard extends StatelessWidget {
                 ? player
                 : '$player • ${booking.userPhone.trim()}',
           ),
+          if (booking.hasLocation) ...[
+            const SizedBox(height: 6),
+            _OwnerBookingInfo(
+              icon: Icons.location_on_outlined,
+              text: booking.locationLabel,
+            ),
+          ],
           if (hasActions) ...[
             const SizedBox(height: 14),
             Row(
