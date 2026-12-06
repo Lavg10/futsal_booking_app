@@ -160,6 +160,23 @@ class OwnerRepository {
     await batch.commit();
   }
 
+  Future<void> updateBusinessName({
+    required String uid,
+    required String businessName,
+  }) async {
+    final name = businessName.trim();
+    await _applications.doc(uid).update({'businessName': name});
+    try {
+      final futsalDoc = await _firestore
+          .collection(AppConstants.futsalsCollection)
+          .doc(uid)
+          .get();
+      if (futsalDoc.exists) {
+        await futsalDoc.reference.update({'businessName': name});
+      }
+    } catch (_) {}
+  }
+
   Future<OwnerDocuments> _uploadDocuments(
     String uid,
     OwnerRegistrationData data,

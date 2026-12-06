@@ -38,6 +38,11 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
         title: Text(_titles[_selectedIndex]),
         actions: [
           IconButton(
+            onPressed: () => context.push(AppRoutes.profile),
+            icon: const Icon(Icons.person_outline),
+            tooltip: 'My profile',
+          ),
+          IconButton(
             onPressed: () => ref.read(authRepositoryProvider).signOut(),
             icon: const Icon(Icons.logout_outlined),
             tooltip: 'Sign out',

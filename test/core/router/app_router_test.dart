@@ -113,4 +113,54 @@ void main() {
     expect(homeFor(admin), AppRoutes.admin);
     expect(homeFor(player), AppRoutes.user);
   });
+
+  test('profile is reachable for every signed-in role', () {
+    const approvedOwner = AppUser(
+      uid: 'owner-2',
+      email: 'approved@example.com',
+      displayName: 'Approved Owner',
+      role: AppRole.owner,
+      approvalStatus: ApprovalStatus.approved,
+      createdAt: null,
+    );
+    const admin = AppUser(
+      uid: 'admin-1',
+      email: 'admin@example.com',
+      displayName: 'Admin',
+      role: AppRole.admin,
+      approvalStatus: ApprovalStatus.approved,
+      createdAt: null,
+    );
+    const player = AppUser(
+      uid: 'user-1',
+      email: 'user@example.com',
+      displayName: 'Player',
+      role: AppRole.user,
+      approvalStatus: ApprovalStatus.none,
+      createdAt: null,
+    );
+
+    for (final user in [pendingOwner, approvedOwner, admin, player]) {
+      expect(
+        resolveRedirect(
+          location: AppRoutes.profile,
+          user: user,
+          isLoading: false,
+        ),
+        isNull,
+        reason: 'profile should be reachable for ${user.role}',
+      );
+    }
+  });
+
+  test('profile requires authentication', () {
+    expect(
+      resolveRedirect(
+        location: AppRoutes.profile,
+        user: null,
+        isLoading: false,
+      ),
+      AppRoutes.login,
+    );
+  });
 }

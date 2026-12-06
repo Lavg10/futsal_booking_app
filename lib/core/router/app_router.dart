@@ -5,6 +5,7 @@ import '../../features/admin/presentation/screens/owner_application_detail_scree
 import '../../features/admin/presentation/screens/pending_owners_screen.dart';
 import '../../features/auth/domain/app_user.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/profile_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/providers/auth_providers.dart';
 import '../../features/owner/presentation/screens/ground_detail_screen.dart';
@@ -42,6 +43,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.pending,
         builder: (_, _) => const OwnerPendingScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.profile,
+        builder: (_, _) => const ProfileScreen(),
       ),
       GoRoute(
         path: AppRoutes.owner,
@@ -111,6 +116,8 @@ String? resolveRedirect({
     return home;
   }
   if (AppRoutes.authRoutes.contains(location)) return home;
+
+  if (location == AppRoutes.profile) return null;
 
   if (user.isAdmin) {
     return location.startsWith(AppRoutes.admin) ? null : home;

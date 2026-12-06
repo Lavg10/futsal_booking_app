@@ -38,6 +38,7 @@ class UserHomeScreen extends ConsumerWidget {
             children: [
               _Header(
                 name: firstName?.isEmpty ?? true ? 'player' : firstName!,
+                onProfile: () => context.push(AppRoutes.profile),
                 onHistory: () => context.push(AppRoutes.userBookings),
                 onSignOut: () => ref.read(authRepositoryProvider).signOut(),
               ),
@@ -104,11 +105,13 @@ class UserHomeScreen extends ConsumerWidget {
 class _Header extends StatelessWidget {
   const _Header({
     required this.name,
+    required this.onProfile,
     required this.onHistory,
     required this.onSignOut,
   });
 
   final String name;
+  final VoidCallback onProfile;
   final VoidCallback onHistory;
   final VoidCallback onSignOut;
 
@@ -116,14 +119,18 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          height: 48,
-          width: 48,
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(14),
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onProfile,
+          child: Container(
+            height: 48,
+            width: 48,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.sports_soccer, color: AppColors.primary),
           ),
-          child: const Icon(Icons.sports_soccer, color: AppColors.primary),
         ),
         const SizedBox(width: 12),
         Expanded(

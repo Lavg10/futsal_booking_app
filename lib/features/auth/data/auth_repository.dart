@@ -118,6 +118,24 @@ class AuthRepository {
     }
   }
 
+  Future<void> updateProfile({
+    required String uid,
+    required String displayName,
+    required String phoneNumber,
+    double? latitude,
+    double? longitude,
+  }) async {
+    await _users.doc(uid).update({
+      'displayName': displayName.trim(),
+      'phoneNumber': phoneNumber.trim(),
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+    try {
+      await _auth.currentUser?.updateDisplayName(displayName.trim());
+    } catch (_) {}
+  }
+
   Future<void> signOut() => _auth.signOut();
 
   Future<void> deleteCurrentUser() async {

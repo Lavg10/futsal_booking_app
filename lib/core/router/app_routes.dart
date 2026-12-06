@@ -13,6 +13,7 @@ class AppRoutes {
   static const String admin = '/admin';
   static const String user = '/user';
   static const String userBookings = '/user/bookings';
+  static const String profile = '/profile';
 
   static const String groundDetailPath = '/owner/grounds/:id';
   static const String editGroundPath = '/owner/grounds/:id/edit';
