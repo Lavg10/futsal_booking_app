@@ -6,6 +6,7 @@ import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/async_state_view.dart';
+import '../../../../shared/utils/logout_dialog.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../../../owner/domain/owner_application.dart';
 import '../../data/admin_repository.dart';
@@ -22,7 +23,10 @@ class PendingOwnersScreen extends ConsumerWidget {
         title: const Text('Owner applications'),
         actions: [
           IconButton(
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            onPressed: () => confirmAndSignOut(
+              context,
+              onConfirm: () => ref.read(authRepositoryProvider).signOut(),
+            ),
             icon: const Icon(Icons.logout_outlined),
             tooltip: 'Sign out',
           ),

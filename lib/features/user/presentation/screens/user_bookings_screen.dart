@@ -4,16 +4,69 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/async_state_view.dart';
+import '../../../auth/providers/auth_providers.dart';
 import '../../../booking/data/booking_repository.dart';
 import '../../../booking/domain/booking.dart';
 import '../../../owner/domain/pricing_calculator.dart';
 
-class UserBookingsScreen extends ConsumerWidget {
+class UserBookingsScreen extends ConsumerStatefulWidget {
   const UserBookingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<UserBookingsScreen> createState() => _UserBookingsScreenState();
+}
+
+class _UserBookingsScreenState extends ConsumerState<UserBookingsScreen> {
+  final Set<String> _cancelling = {};
+
+  Future<void> _cancel(Booking booking) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel booking'),
+        content: const Text(
+          'Are you sure you want to cancel this booking request?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Cancel booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+    setState(() => _cancelling.add(booking.id));
+    try {
+      await ref.read(bookingRepositoryProvider).cancelBooking(
+            bookingId: booking.id,
+            actorId: user.uid,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Booking cancelled.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is BookingActionException
+          ? error.message
+          : 'Could not cancel booking: $error';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _cancelling.remove(booking.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final bookingsAsync = ref.watch(userBookingsProvider);
 
     return Scaffold(
@@ -70,7 +123,11 @@ class UserBookingsScreen extends ConsumerWidget {
               for (final booking in bookings)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _BookingHistoryCard(booking: booking),
+                  child: _BookingHistoryCard(
+                    booking: booking,
+                    cancelling: _cancelling.contains(booking.id),
+                    onCancel: booking.isPending ? () => _cancel(booking) : null,
+                  ),
                 ),
             ],
           );
@@ -143,9 +200,15 @@ class _SummaryTile extends StatelessWidget {
 }
 
 class _BookingHistoryCard extends StatelessWidget {
-  const _BookingHistoryCard({required this.booking});
+  const _BookingHistoryCard({
+    required this.booking,
+    this.onCancel,
+    this.cancelling = false,
+  });
 
   final Booking booking;
+  final VoidCallback? onCancel;
+  final bool cancelling;
 
   @override
   Widget build(BuildContext context) {
@@ -217,6 +280,16 @@ class _BookingHistoryCard extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
+            if (onCancel != null) ...[
+              const SizedBox(height: 12),
+              AppButton(
+                label: 'Cancel request',
+                variant: AppButtonVariant.outlined,
+                icon: Icons.close_rounded,
+                loading: cancelling,
+                onPressed: onCancel,
+              ),
+            ],
           ] else if (booking.isRejected) ...[
             const SizedBox(height: 10),
             const Text(

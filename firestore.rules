@@ -93,6 +93,20 @@ service cloud.firestore {
           && request.resource.data.groundId == resource.data.groundId
           && request.resource.data.date == resource.data.date
           && request.resource.data.slotId == resource.data.slotId)
+        || (resource.data.userId == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.groundId == resource.data.groundId
+          && request.resource.data.date == resource.data.date
+          && request.resource.data.slotId == resource.data.slotId)
+        || (resource.data.ownerId == request.auth.uid
+          && resource.data.status == 'confirmed'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.groundId == resource.data.groundId
+          && request.resource.data.date == resource.data.date
+          && request.resource.data.slotId == resource.data.slotId)
         || (resource.data.status in ['rejected', 'cancelled']
           && request.resource.data.status == 'pending'
           && request.resource.data.userId == request.auth.uid

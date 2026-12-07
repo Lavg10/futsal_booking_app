@@ -5,6 +5,15 @@ import '../../../core/constants/app_constants.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../domain/booking.dart';
 
+class BookingActionException implements Exception {
+  const BookingActionException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class SlotUnavailableException implements Exception {
   const SlotUnavailableException();
 
@@ -94,6 +103,46 @@ class BookingRepository {
 
   Future<void> rejectBooking(String bookingId) {
     return _reviewBooking(bookingId, Booking.statusRejected);
+  }
+
+  Future<void> cancelBooking({
+    required String bookingId,
+    required String actorId,
+  }) async {
+    final reference = _bookings.doc(bookingId);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(reference);
+      if (!snapshot.exists) {
+        throw const BookingActionException('Booking was not found.');
+      }
+      final data = snapshot.data() ?? <String, dynamic>{};
+      final status = data['status'] as String? ?? '';
+      final userId = data['userId'] as String? ?? '';
+      final ownerId = data['ownerId'] as String? ?? '';
+
+      if (status == Booking.statusCancelled) return;
+      if (status != Booking.statusPending && status != Booking.statusConfirmed) {
+        throw const BookingActionException(
+          'Only pending or confirmed bookings can be cancelled.',
+        );
+      }
+      if (actorId != userId && actorId != ownerId) {
+        throw const BookingActionException(
+          'You do not have permission to cancel this booking.',
+        );
+      }
+      if (actorId == userId && status != Booking.statusPending) {
+        throw const BookingActionException(
+          'You can only cancel a booking before it is confirmed.',
+        );
+      }
+
+      transaction.update(reference, {
+        'status': Booking.statusCancelled,
+        'cancelledBy': actorId == userId ? 'user' : 'owner',
+        'reviewedAt': FieldValue.serverTimestamp(),
+      });
+    });
   }
 
   Future<void> _reviewBooking(String bookingId, String status) {

@@ -6,6 +6,7 @@ import '../../../../core/location/location_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_button.dart';
+import '../../../../shared/utils/logout_dialog.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../../../owner/data/ground_repository.dart';
 import '../../providers/nearby_providers.dart';
@@ -40,7 +41,10 @@ class UserHomeScreen extends ConsumerWidget {
                 name: firstName?.isEmpty ?? true ? 'player' : firstName!,
                 onProfile: () => context.push(AppRoutes.profile),
                 onHistory: () => context.push(AppRoutes.userBookings),
-                onSignOut: () => ref.read(authRepositoryProvider).signOut(),
+                onSignOut: () => confirmAndSignOut(
+                  context,
+                  onConfirm: () => ref.read(authRepositoryProvider).signOut(),
+                ),
               ),
               const SizedBox(height: 18),
               _LocationCard(

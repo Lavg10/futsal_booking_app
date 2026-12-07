@@ -13,6 +13,7 @@ import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/async_state_view.dart';
 import '../../../../shared/widgets/image_picker_field.dart';
 import '../../../../shared/widgets/location_fields.dart';
+import '../../../../shared/utils/logout_dialog.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../../data/owner_repository.dart';
 import '../../domain/owner_application.dart';
@@ -120,7 +121,10 @@ class _OwnerPendingScreenState extends ConsumerState<OwnerPendingScreen> {
         title: const Text('Approval status'),
         actions: [
           IconButton(
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            onPressed: () => confirmAndSignOut(
+              context,
+              onConfirm: () => ref.read(authRepositoryProvider).signOut(),
+            ),
             icon: const Icon(Icons.logout_outlined),
             tooltip: 'Sign out',
           ),

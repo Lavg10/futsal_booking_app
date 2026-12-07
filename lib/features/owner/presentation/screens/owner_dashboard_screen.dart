@@ -8,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/async_state_view.dart';
+import '../../../../shared/utils/logout_dialog.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../../../booking/data/booking_repository.dart';
 import '../../../booking/domain/booking.dart';
@@ -43,7 +44,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             tooltip: 'My profile',
           ),
           IconButton(
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            onPressed: () => confirmAndSignOut(
+              context,
+              onConfirm: () => ref.read(authRepositoryProvider).signOut(),
+            ),
             icon: const Icon(Icons.logout_outlined),
             tooltip: 'Sign out',
           ),
@@ -1193,6 +1197,51 @@ class _BookingsTabState extends ConsumerState<_BookingsTab> {
     }
   }
 
+  Future<void> _cancelConfirmed(Booking booking) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel confirmed booking'),
+        content: const Text(
+          'This booking is already confirmed. Cancel it only in a rare case '
+          '(e.g. emergency/unavailability). The slot will reopen. Continue?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Cancel booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final actorId = ref.read(currentUserProvider)?.uid;
+    if (actorId == null) return;
+    setState(() => _processing.add(booking.id));
+    try {
+      await ref.read(bookingRepositoryProvider).cancelBooking(
+            bookingId: booking.id,
+            actorId: actorId,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Booking cancelled.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is BookingActionException
+          ? error.message
+          : 'Could not cancel booking: $error';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _processing.remove(booking.id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bookingsAsync = ref.watch(ownerBookingsProvider);
@@ -1467,7 +1516,13 @@ class _BookingsTabState extends ConsumerState<_BookingsTab> {
                                 onReject: () =>
                                     _review(booking, approve: false),
                               )
-                            : _OwnerBookingCard(booking: booking),
+                            : _OwnerBookingCard(
+                                booking: booking,
+                                processing: _processing.contains(booking.id),
+                                onCancelConfirmed: booking.isConfirmed
+                                    ? () => _cancelConfirmed(booking)
+                                    : null,
+                              ),
                       ),
                 ],
               ],
@@ -2056,12 +2111,14 @@ class _OwnerBookingCard extends StatelessWidget {
     required this.booking,
     this.onApprove,
     this.onReject,
+    this.onCancelConfirmed,
     this.processing = false,
   });
 
   final Booking booking;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+  final VoidCallback? onCancelConfirmed;
   final bool processing;
 
   @override
@@ -2180,6 +2237,15 @@ class _OwnerBookingCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ] else if (onCancelConfirmed != null) ...[
+            const SizedBox(height: 14),
+            AppButton(
+              label: 'Cancel booking (rare)',
+              variant: AppButtonVariant.outlined,
+              icon: Icons.event_busy_outlined,
+              loading: processing,
+              onPressed: onCancelConfirmed,
             ),
           ],
         ],

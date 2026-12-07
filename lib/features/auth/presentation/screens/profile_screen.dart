@@ -7,6 +7,7 @@ import '../../../../shared/widgets/app_button.dart';
 import '../../../../shared/widgets/app_section.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/location_fields.dart';
+import '../../../../shared/utils/logout_dialog.dart';
 import '../../../owner/presentation/widgets/owner_business_profile_section.dart';
 import '../../domain/app_user.dart';
 import '../../providers/auth_providers.dart';
@@ -150,7 +151,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             label: 'Sign out',
             variant: AppButtonVariant.outlined,
             icon: Icons.logout_outlined,
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            onPressed: () => confirmAndSignOut(
+              context,
+              onConfirm: () => ref.read(authRepositoryProvider).signOut(),
+            ),
           ),
         ],
       ),
