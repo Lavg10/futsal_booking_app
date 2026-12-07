@@ -11,6 +11,7 @@ import '../../../../shared/widgets/async_state_view.dart';
 import '../../../owner/domain/owner_application.dart';
 import '../../data/admin_repository.dart';
 import '../../providers/admin_providers.dart';
+import '../../../../core/constants/app_constants.dart';
 
 class OwnerApplicationDetailScreen extends ConsumerWidget {
   const OwnerApplicationDetailScreen({super.key, required this.applicationId});
@@ -67,6 +68,8 @@ class _ApplicationBody extends ConsumerWidget {
         return;
       }
       ref.invalidate(pendingOwnerApplicationsProvider);
+      ref.invalidate(allOwnerApplicationsProvider);
+      ref.invalidate(ownerApplicationDetailProvider(application.uid));
       context.go(AppRoutes.admin);
     }
 
@@ -109,6 +112,7 @@ class _ApplicationBody extends ConsumerWidget {
       }
     }
 
+    final status = _statusStyle(application.status);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       child: Column(
@@ -117,7 +121,7 @@ class _ApplicationBody extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: status.tint,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -125,12 +129,12 @@ class _ApplicationBody extends ConsumerWidget {
                 Container(
                   height: 48,
                   width: 48,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
+                  decoration: BoxDecoration(
+                    color: status.color,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.fact_check_outlined,
+                  child: Icon(
+                    status.icon,
                     color: AppColors.surfaceBright,
                   ),
                 ),
@@ -140,17 +144,37 @@ class _ApplicationBody extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Application review',
+                        application.isPending
+                            ? 'Application review'
+                            : 'Owner application',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const Text(
-                        'Check the details and documents below.',
-                        style: TextStyle(
+                      Text(
+                        application.isPending
+                            ? 'Check the details and documents below.'
+                            : 'Status: ${status.label}',
+                        style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 13,
                         ),
                       ),
                     ],
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceBright,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    status.label,
+                    style: TextStyle(
+                      color: status.color,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
@@ -199,21 +223,55 @@ class _ApplicationBody extends ConsumerWidget {
               ),
             ],
           ),
+          if (application.rejectionReason != null &&
+              application.rejectionReason!.trim().isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.dangerTint,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFF2C8C8)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline,
+                      color: AppColors.danger, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Rejection reason: ${application.rejectionReason}',
+                      style: const TextStyle(color: AppColors.danger),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
-          AppButton(
-            label: 'Approve owner',
-            icon: Icons.check_circle_outline,
-            loading: reviewState.isLoading,
-            onPressed: () => review(),
-          ),
-          const SizedBox(height: 12),
-          AppButton(
-            label: 'Reject application',
-            icon: Icons.cancel_outlined,
-            variant: AppButtonVariant.danger,
-            loading: reviewState.isLoading,
-            onPressed: askRejectionReason,
-          ),
+          if (application.isPending) ...[
+            AppButton(
+              label: 'Approve owner',
+              icon: Icons.check_circle_outline,
+              loading: reviewState.isLoading,
+              onPressed: () => review(),
+            ),
+            const SizedBox(height: 12),
+            AppButton(
+              label: 'Reject application',
+              icon: Icons.cancel_outlined,
+              variant: AppButtonVariant.danger,
+              loading: reviewState.isLoading,
+              onPressed: askRejectionReason,
+            ),
+          ] else
+            AppButton(
+              label: 'Back to dashboard',
+              variant: AppButtonVariant.outlined,
+              icon: Icons.arrow_back,
+              onPressed: () => context.go(AppRoutes.admin),
+            ),
         ],
       ),
     );
@@ -290,4 +348,44 @@ class _ApplicationBody extends ConsumerWidget {
       ),
     );
   }
+
+  _StatusStyle _statusStyle(String status) {
+    switch (status) {
+      case AppConstants.statusApproved:
+        return const _StatusStyle(
+          label: 'Approved',
+          color: AppColors.success,
+          tint: AppColors.successTint,
+          icon: Icons.verified_rounded,
+        );
+      case AppConstants.statusRejected:
+        return const _StatusStyle(
+          label: 'Rejected',
+          color: AppColors.danger,
+          tint: AppColors.dangerTint,
+          icon: Icons.cancel_outlined,
+        );
+      default:
+        return const _StatusStyle(
+          label: 'Pending',
+          color: AppColors.warning,
+          tint: AppColors.warningTint,
+          icon: Icons.hourglass_top_rounded,
+        );
+    }
+  }
+}
+
+class _StatusStyle {
+  const _StatusStyle({
+    required this.label,
+    required this.color,
+    required this.tint,
+    required this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final Color tint;
+  final IconData icon;
 }

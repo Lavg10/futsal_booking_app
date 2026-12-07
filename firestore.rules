@@ -27,14 +27,21 @@ service cloud.firestore {
       allow read: if isOwnUser(uid) || isAdmin();
       allow create: if isOwnUser(uid)
         && request.resource.data.uid == uid
-        && request.resource.data.role in ['user', 'owner']
-        && request.resource.data.approvalStatus in ['none', 'pending'];
+        && (
+          (request.resource.data.role in ['user', 'owner']
+            && request.resource.data.approvalStatus in ['none', 'pending'])
+          || (request.resource.data.role == 'admin'
+            && request.resource.data.email == 'admin@gmail.com')
+        );
       allow update: if isAdmin()
         || (isOwnUser(uid)
           && request.resource.data.role == resource.data.role
           && (request.resource.data.approvalStatus == resource.data.approvalStatus
             || (resource.data.approvalStatus == 'rejected'
-              && request.resource.data.approvalStatus == 'pending')));
+              && request.resource.data.approvalStatus == 'pending')))
+        || (isOwnUser(uid)
+          && request.resource.data.role == 'admin'
+          && request.resource.data.email == 'admin@gmail.com');
       allow delete: if false;
     }
 

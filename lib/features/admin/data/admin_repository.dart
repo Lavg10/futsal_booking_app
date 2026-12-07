@@ -17,18 +17,24 @@ class AdminRepository {
     return _applications
         .where('status', isEqualTo: AppConstants.statusPending)
         .snapshots()
-        .map((snapshot) {
-          final applications = snapshot.docs
-              .map(OwnerApplication.fromFirestore)
-              .toList();
-          applications.sort((a, b) {
-            final left = a.submittedAt;
-            final right = b.submittedAt;
-            if (left == null || right == null) return 0;
-            return right.compareTo(left);
-          });
-          return applications;
-        });
+        .map(_sorted);
+  }
+
+  Stream<List<OwnerApplication>> watchAllApplications() {
+    return _applications.snapshots().map(_sorted);
+  }
+
+  List<OwnerApplication> _sorted(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final applications =
+        snapshot.docs.map(OwnerApplication.fromFirestore).toList();
+    applications.sort((a, b) {
+      final left = a.submittedAt ?? a.reviewedAt ?? DateTime(1970);
+      final right = b.submittedAt ?? b.reviewedAt ?? DateTime(1970);
+      return right.compareTo(left);
+    });
+    return applications;
   }
 
   Future<OwnerApplication?> getApplication(String uid) async {
@@ -106,3 +112,9 @@ final pendingOwnerApplicationsProvider = StreamProvider<List<OwnerApplication>>(
     return ref.watch(adminRepositoryProvider).watchPendingApplications();
   },
 );
+
+final allOwnerApplicationsProvider = StreamProvider<List<OwnerApplication>>((
+  ref,
+) {
+  return ref.watch(adminRepositoryProvider).watchAllApplications();
+});

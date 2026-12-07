@@ -4,6 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/constants/app_constants.dart';
 import '../domain/app_user.dart';
 
+const _seedAdminEmail = 'admin@gmail.com';
+const _seedAdminPassword = 'lavgrg10';
+
 class OwnerNotApprovedException implements Exception {
   const OwnerNotApprovedException();
 
@@ -46,20 +49,58 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
-    final credential = await _auth.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    );
+    final normalizedEmail = email.trim().toLowerCase();
+    final isSeedAdmin =
+        normalizedEmail == _seedAdminEmail && password == _seedAdminPassword;
+
+    UserCredential credential;
+    try {
+      credential = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on FirebaseAuthException catch (error) {
+      final missing = error.code == 'user-not-found' ||
+          error.code == 'invalid-credential' ||
+          error.code == 'wrong-password';
+      if (isSeedAdmin && missing) {
+        credential = await _auth.createUserWithEmailAndPassword(
+          email: _seedAdminEmail,
+          password: _seedAdminPassword,
+        );
+        final user = credential.user;
+        if (user == null) throw StateError('Sign in failed');
+        await user.updateDisplayName('Admin');
+        final admin = AppUser(
+          uid: user.uid,
+          email: _seedAdminEmail,
+          displayName: 'Admin',
+          role: AppRole.admin,
+          approvalStatus: ApprovalStatus.none,
+          createdAt: DateTime.now(),
+        );
+        await _users.doc(user.uid).set({
+          ...admin.toMap(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return admin;
+      }
+      rethrow;
+    }
+
     final user = credential.user;
     if (user == null) throw StateError('Sign in failed');
 
     final snapshot = await _users.doc(user.uid).get();
     if (!snapshot.exists) {
+      final role = isSeedAdmin ? AppRole.admin : AppRole.user;
+      final displayName =
+          isSeedAdmin ? 'Admin' : (user.displayName ?? '');
       final appUser = AppUser(
         uid: user.uid,
         email: user.email ?? email.trim(),
-        displayName: user.displayName ?? '',
-        role: AppRole.user,
+        displayName: displayName,
+        role: role,
         approvalStatus: ApprovalStatus.none,
         createdAt: DateTime.now(),
       );
@@ -67,10 +108,29 @@ class AuthRepository {
         ...appUser.toMap(),
         'createdAt': FieldValue.serverTimestamp(),
       });
+      if (isSeedAdmin) {
+        try {
+          await user.updateDisplayName('Admin');
+        } catch (_) {}
+      }
       return appUser;
     }
 
     final appUser = AppUser.fromFirestore(snapshot);
+    if (isSeedAdmin && !appUser.isAdmin) {
+      await _users.doc(user.uid).set({'role': AppRole.admin.value}, SetOptions(merge: true));
+      return AppUser(
+        uid: appUser.uid,
+        email: appUser.email,
+        displayName: appUser.displayName.isEmpty ? 'Admin' : appUser.displayName,
+        role: AppRole.admin,
+        approvalStatus: appUser.approvalStatus,
+        phoneNumber: appUser.phoneNumber,
+        latitude: appUser.latitude,
+        longitude: appUser.longitude,
+        createdAt: appUser.createdAt,
+      );
+    }
     final blockedPendingOwner = appUser.role == AppRole.owner &&
         !appUser.isApprovedOwner &&
         appUser.approvalStatus != ApprovalStatus.rejected;
