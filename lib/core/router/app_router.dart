@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/presentation/screens/admin_dashboard_screen.dart';
 import '../../features/admin/presentation/screens/owner_application_detail_screen.dart';
-import '../../features/admin/presentation/screens/pending_owners_screen.dart';
 import '../../features/auth/domain/app_user.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/profile_screen.dart';
@@ -70,7 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.admin,
-        builder: (_, _) => const PendingOwnersScreen(),
+        builder: (_, _) => const AdminDashboardScreen(),
       ),
       GoRoute(
         path: AppRoutes.applicationDetailPath,

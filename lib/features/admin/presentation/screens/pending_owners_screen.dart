@@ -8,8 +8,6 @@ import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/async_state_view.dart';
-import '../../../../shared/utils/logout_dialog.dart';
-import '../../../auth/providers/auth_providers.dart';
 import '../../../owner/domain/owner_application.dart';
 import '../../data/admin_repository.dart';
 
@@ -19,7 +17,8 @@ class PendingOwnersScreen extends ConsumerStatefulWidget {
   const PendingOwnersScreen({super.key});
 
   @override
-  ConsumerState<PendingOwnersScreen> createState() => _PendingOwnersScreenState();
+  ConsumerState<PendingOwnersScreen> createState() =>
+      _PendingOwnersScreenState();
 }
 
 class _PendingOwnersScreenState extends ConsumerState<PendingOwnersScreen> {
@@ -29,157 +28,145 @@ class _PendingOwnersScreenState extends ConsumerState<PendingOwnersScreen> {
   Widget build(BuildContext context) {
     final applications = ref.watch(allOwnerApplicationsProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin dashboard'),
-        actions: [
-          IconButton(
-            onPressed: () => confirmAndSignOut(
-              context,
-              onConfirm: () => ref.read(authRepositoryProvider).signOut(),
-            ),
-            icon: const Icon(Icons.logout_outlined),
-            tooltip: 'Sign out',
-          ),
-        ],
-      ),
-      body: AsyncStateView<List<OwnerApplication>>(
-        value: applications,
-        onRetry: () => ref.invalidate(allOwnerApplicationsProvider),
-        builder: (items) {
-          final pending =
-              items.where((a) => a.status == AppConstants.statusPending).length;
-          final approved =
-              items.where((a) => a.status == AppConstants.statusApproved).length;
-          final rejected =
-              items.where((a) => a.status == AppConstants.statusRejected).length;
+    return AsyncStateView<List<OwnerApplication>>(
+      value: applications,
+      onRetry: () => ref.invalidate(allOwnerApplicationsProvider),
+      builder: (items) {
+        final pending = items
+            .where((a) => a.status == AppConstants.statusPending)
+            .length;
+        final approved = items
+            .where((a) => a.status == AppConstants.statusApproved)
+            .length;
+        final rejected = items
+            .where((a) => a.status == AppConstants.statusRejected)
+            .length;
 
-          final visible = switch (_filter) {
-            _OwnerFilter.all => items,
-            _OwnerFilter.pending => items
-                .where((a) => a.status == AppConstants.statusPending)
-                .toList(),
-            _OwnerFilter.approved => items
+        final visible = switch (_filter) {
+          _OwnerFilter.all => items,
+          _OwnerFilter.pending =>
+            items.where((a) => a.status == AppConstants.statusPending).toList(),
+          _OwnerFilter.approved =>
+            items
                 .where((a) => a.status == AppConstants.statusApproved)
                 .toList(),
-            _OwnerFilter.rejected => items
+          _OwnerFilter.rejected =>
+            items
                 .where((a) => a.status == AppConstants.statusRejected)
                 .toList(),
-          };
+        };
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            children: [
-              Text(
-                'Owner management',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Review owner applications and track approvals.',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              Row(
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          children: [
+            Text(
+              'Owner management',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Review owner applications and track approvals.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _SummaryCard(
+                    label: 'Pending',
+                    value: '$pending',
+                    icon: Icons.hourglass_top_rounded,
+                    color: AppColors.warning,
+                    tint: AppColors.warningTint,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _SummaryCard(
+                    label: 'Approved',
+                    value: '$approved',
+                    icon: Icons.verified_rounded,
+                    color: AppColors.success,
+                    tint: AppColors.successTint,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _SummaryCard(
+                    label: 'Rejected',
+                    value: '$rejected',
+                    icon: Icons.cancel_outlined,
+                    color: AppColors.danger,
+                    tint: AppColors.dangerTint,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
                 children: [
-                  Expanded(
-                    child: _SummaryCard(
-                      label: 'Pending',
-                      value: '$pending',
-                      icon: Icons.hourglass_top_rounded,
-                      color: AppColors.warning,
-                      tint: AppColors.warningTint,
-                    ),
+                  _FilterChip(
+                    label: 'All (${items.length})',
+                    selected: _filter == _OwnerFilter.all,
+                    onTap: () => setState(() => _filter = _OwnerFilter.all),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _SummaryCard(
-                      label: 'Approved',
-                      value: '$approved',
-                      icon: Icons.verified_rounded,
-                      color: AppColors.success,
-                      tint: AppColors.successTint,
-                    ),
+                  const SizedBox(width: 8),
+                  _FilterChip(
+                    label: 'Pending ($pending)',
+                    selected: _filter == _OwnerFilter.pending,
+                    onTap: () => setState(() => _filter = _OwnerFilter.pending),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _SummaryCard(
-                      label: 'Rejected',
-                      value: '$rejected',
-                      icon: Icons.cancel_outlined,
-                      color: AppColors.danger,
-                      tint: AppColors.dangerTint,
-                    ),
+                  const SizedBox(width: 8),
+                  _FilterChip(
+                    label: 'Approved ($approved)',
+                    selected: _filter == _OwnerFilter.approved,
+                    onTap: () =>
+                        setState(() => _filter = _OwnerFilter.approved),
+                  ),
+                  const SizedBox(width: 8),
+                  _FilterChip(
+                    label: 'Rejected ($rejected)',
+                    selected: _filter == _OwnerFilter.rejected,
+                    onTap: () =>
+                        setState(() => _filter = _OwnerFilter.rejected),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _FilterChip(
-                      label: 'All (${items.length})',
-                      selected: _filter == _OwnerFilter.all,
-                      onTap: () => setState(() => _filter = _OwnerFilter.all),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Pending ($pending)',
-                      selected: _filter == _OwnerFilter.pending,
-                      onTap: () =>
-                          setState(() => _filter = _OwnerFilter.pending),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Approved ($approved)',
-                      selected: _filter == _OwnerFilter.approved,
-                      onTap: () =>
-                          setState(() => _filter = _OwnerFilter.approved),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Rejected ($rejected)',
-                      selected: _filter == _OwnerFilter.rejected,
-                      onTap: () =>
-                          setState(() => _filter = _OwnerFilter.rejected),
-                    ),
-                  ],
+            ),
+            const SizedBox(height: 14),
+            if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 32),
+                child: AppEmptyState(
+                  icon: Icons.inbox_outlined,
+                  title: _filter == _OwnerFilter.pending
+                      ? 'No pending owners'
+                      : _filter == _OwnerFilter.approved
+                      ? 'No approved owners'
+                      : _filter == _OwnerFilter.rejected
+                      ? 'No rejected owners'
+                      : 'No owner applications',
+                  message: _filter == _OwnerFilter.pending
+                      ? 'New owner registrations will appear here for review.'
+                      : 'Nothing to show in this category yet.',
                 ),
-              ),
-              const SizedBox(height: 14),
-              if (visible.isEmpty)
+              )
+            else
+              for (final application in visible)
                 Padding(
-                  padding: const EdgeInsets.only(top: 32),
-                  child: AppEmptyState(
-                    icon: Icons.inbox_outlined,
-                    title: _filter == _OwnerFilter.pending
-                        ? 'No pending owners'
-                        : _filter == _OwnerFilter.approved
-                            ? 'No approved owners'
-                            : _filter == _OwnerFilter.rejected
-                                ? 'No rejected owners'
-                                : 'No owner applications',
-                    message: _filter == _OwnerFilter.pending
-                        ? 'New owner registrations will appear here for review.'
-                        : 'Nothing to show in this category yet.',
-                  ),
-                )
-              else
-                for (final application in visible)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _OwnerApplicationCard(
-                      application: application,
-                      onTap: () => context.go(
-                        AppRoutes.applicationDetail(application.uid),
-                      ),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _OwnerApplicationCard(
+                    application: application,
+                    onTap: () => context.go(
+                      AppRoutes.applicationDetail(application.uid),
                     ),
                   ),
-            ],
-          );
-        },
-      ),
+                ),
+          ],
+        );
+      },
     );
   }
 }
@@ -294,8 +281,9 @@ class _OwnerApplicationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = _statusStyle(application.status);
     final date = application.submittedAt;
-    final dateText =
-        date == null ? null : DateFormat('d MMM yyyy').format(date);
+    final dateText = date == null
+        ? null
+        : DateFormat('d MMM yyyy').format(date);
 
     return Material(
       color: AppColors.surfaceBright,
@@ -365,7 +353,9 @@ class _OwnerApplicationCard extends StatelessWidget {
               const SizedBox(height: 14),
               _InfoLine(
                 icon: Icons.alternate_email,
-                text: application.email.isEmpty ? 'No email' : application.email,
+                text: application.email.isEmpty
+                    ? 'No email'
+                    : application.email,
               ),
               const SizedBox(height: 6),
               _InfoLine(
@@ -376,13 +366,18 @@ class _OwnerApplicationCard extends StatelessWidget {
               ),
               if (dateText != null) ...[
                 const SizedBox(height: 6),
-                _InfoLine(icon: Icons.event_outlined, text: 'Applied $dateText'),
+                _InfoLine(
+                  icon: Icons.event_outlined,
+                  text: 'Applied $dateText',
+                ),
               ],
               const SizedBox(height: 10),
               Row(
                 children: [
                   Text(
-                    application.isPending ? 'Tap to review' : 'Tap to view details',
+                    application.isPending
+                        ? 'Tap to review'
+                        : 'Tap to view details',
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -390,8 +385,11 @@ class _OwnerApplicationCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.arrow_forward_rounded,
-                      size: 16, color: AppColors.primary),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
                 ],
               ),
             ],

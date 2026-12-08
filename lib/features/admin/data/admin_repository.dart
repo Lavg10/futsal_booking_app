@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../auth/domain/app_user.dart';
 import '../../owner/domain/futsal_profile.dart';
 import '../../owner/domain/owner_application.dart';
 
@@ -24,11 +25,28 @@ class AdminRepository {
     return _applications.snapshots().map(_sorted);
   }
 
-  List<OwnerApplication> _sorted(
-    QuerySnapshot<Map<String, dynamic>> snapshot,
-  ) {
-    final applications =
-        snapshot.docs.map(OwnerApplication.fromFirestore).toList();
+  Stream<List<AppUser>> watchUsers() {
+    return _firestore
+        .collection(AppConstants.usersCollection)
+        .where('role', isEqualTo: AppConstants.roleUser)
+        .snapshots()
+        .map(_sortUsers);
+  }
+
+  List<AppUser> _sortUsers(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    final users = snapshot.docs.map(AppUser.fromFirestore).toList();
+    users.sort((a, b) {
+      final left = a.createdAt ?? DateTime(1970);
+      final right = b.createdAt ?? DateTime(1970);
+      return right.compareTo(left);
+    });
+    return users;
+  }
+
+  List<OwnerApplication> _sorted(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    final applications = snapshot.docs
+        .map(OwnerApplication.fromFirestore)
+        .toList();
     applications.sort((a, b) {
       final left = a.submittedAt ?? a.reviewedAt ?? DateTime(1970);
       final right = b.submittedAt ?? b.reviewedAt ?? DateTime(1970);
@@ -117,4 +135,8 @@ final allOwnerApplicationsProvider = StreamProvider<List<OwnerApplication>>((
   ref,
 ) {
   return ref.watch(adminRepositoryProvider).watchAllApplications();
+});
+
+final allUsersProvider = StreamProvider<List<AppUser>>((ref) {
+  return ref.watch(adminRepositoryProvider).watchUsers();
 });
